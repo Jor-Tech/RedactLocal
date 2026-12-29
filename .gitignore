@@ -27,6 +27,12 @@ __pycache__/
 !/assets/redactlocal.png
 !/docs/demo.png
 !/docs/pdf.png
+# Only these fictional examples are intended for distribution.
+!/tests/pdfs/account-nl.pdf
+!/tests/pdfs/account-us.pdf
+!/tests/pdfs/contract-nl.pdf
+!/tests/pdfs/bank-form-en.pdf
+!/tests/pdfs/health-report-en.pdf
 /private/
 /samples/
 /local-data/

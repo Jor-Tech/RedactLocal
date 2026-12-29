@@ -1,5 +1,9 @@
 # RedactLocal changelog
 
+## Unreleased
+
+- Try detection and export with Dutch and English sample PDFs linked from the README.
+
 ## v0.1.2
 
 ### Added

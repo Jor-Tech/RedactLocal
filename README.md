@@ -1,6 +1,6 @@
 # <img src="assets/redactlocal.png" width="40" height="40" alt=""> RedactLocal
 
-[Downloads](https://github.com/Jor-Tech/RedactLocal/releases) · [What's new](CHANGELOG.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [AGPL-3.0](LICENSE)
+[Downloads](https://github.com/Jor-Tech/RedactLocal/releases) · [Sample PDFs](#try-a-sample-pdf) · [What's new](CHANGELOG.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [AGPL-3.0](LICENSE)
 
 RedactLocal is a Rust desktop app that finds personally identifiable information (PII) in PDFs, scanned pages and plain text. Review the suggested highlights, correct them and export a copy with black boxes or numbered labels. The app processes documents locally and supports Dutch and English in the same document. Downloading optional models and manually checking for updates require internet access.
 
@@ -103,6 +103,20 @@ Try `./start.sh --demo` with fictional data, or pass a file path to open a docum
 - On Linux, drag and drop uses X11 or XWayland. In a Wayland session without XWayland, use **Choose file**.
 - Choose **Paste text** to enter text directly. The field grows with the text and scrolls for longer passages. Click **Scan text** or press **Ctrl+Enter** to scan.
 - **Clear** empties the editor for another paste. **Back** discards the text and returns to the start screen. Both leave the clipboard and source files untouched.
+
+### Try a sample PDF
+
+These five PDFs contain fictional data. Pick a document, download it from GitHub with **Download raw file** and open it in RedactLocal with **Choose file**.
+
+| Sample | What to check |
+| --- | --- |
+| [Contact details (Dutch)](tests/pdfs/account-nl.pdf) | Is `noor@example.org` highlighted in both places? |
+| [Account access (US English)](tests/pdfs/account-us.pdf) | Does the highlight include the entire email address, including `+desk`? |
+| [Contract (Dutch)](tests/pdfs/contract-nl.pdf) | Are the names and email addresses covered on both pages? |
+| [Bank transfer (English)](tests/pdfs/bank-form-en.pdf) | Are all groups of digits in the IBAN covered? |
+| [Visit summary (English)](tests/pdfs/health-report-en.pdf) | Can you spot the patient ID and add a highlight if needed? |
+
+Review each page and use **Select text** to add any missing highlights. Choose **Black boxes** and **Export**. Open the copy in a PDF viewer, check the covered areas and search for the original values to see if they still appear in the text layer.
 
 ## Review and correct highlights
 
@@ -279,13 +293,13 @@ python3 packaging/release_notes.py 0.1.2
 
 The installer and updater tests use temporary directories and local substitutes for package management, Rust setup and compilation. The updater test uses two local Git repositories to check fast-forward updates, local changes, failed fetches and recovery after a failed build.
 
-The optional tests below require Tesseract, Piiranha or WikiNeural as appropriate. For the last command, point `REDACT_FIXTURES` to a folder containing only synthetic PDFs. Keep any local test material out of Git.
+The first three optional tests require Tesseract, Piiranha or WikiNeural as appropriate. The last command checks export using the [sample PDFs](#try-a-sample-pdf). To try your own synthetic PDFs, point `REDACT_FIXTURES` to a folder outside the repository.
 
 ```sh
 cargo test --release document::tests::ocr -- --ignored
 cargo test --release ai::inference -- --ignored
 cargo test --release ai::multilingual_names -- --ignored
-REDACT_FIXTURES=/path/to/local/synthetic-pdfs cargo test --release document::tests::originals -- --ignored --nocapture
+REDACT_FIXTURES=tests/pdfs cargo test --release --locked document::tests::originals -- --ignored --nocapture
 ```
 
 To test handwriting recognition and redaction, install TrOCR, save the [public example image](https://huggingface.co/datasets/Xenova/transformers.js-docs/resolve/main/handwriting.jpg) and run the following command. This single example checks the integration. It does not measure accuracy on your handwriting.
@@ -306,7 +320,9 @@ The [original examples](tests/original.json), [additional cases](tests/extra.jso
 
 In a historical test of these 28 short examples, Rust matched all 30 values and categories exactly. An earlier Python ruleset without spaCy or Piiranha matched 19 of 30. These development cases do not predict accuracy on unseen documents.
 
-An earlier local test found 291 highlights on 19 pages in five reference PDFs. No highlighted values longer than four bytes remained in the text layer of their respective pages after export. Those PDFs are outside this repository. A separate automated test generates a synthetic scan, redacts an email address and runs OCR on the result.
+The PDF export test checks that the page count stays the same and that no highlighted value longer than four bytes remains in the text layer of its original page. A result of `remaining=0` does not tell you whether the detector missed anything. A separate automated test generates a synthetic scan, redacts an email address and runs OCR on the result.
+
+An earlier local test found 291 highlights on 19 pages in five different reference PDFs. No highlighted values longer than four bytes remained in the text layer of their respective pages after export. Those reference PDFs are outside this repository.
 
 ## Licence and third-party components
 
