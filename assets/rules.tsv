@@ -1,0 +1,81 @@
+EMAIL_ADDRESS	0	100	[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(?=[^A-Za-z]|$)
+EMAIL_ADDRESS	1	95	(?i)(?:e-mailadres|e-mail)[\s:=]*([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})(?=Telefoon|E-mailadres|E-mail|[\s,\n]|$)
+URL	0	100	https?://[^\s<>\"']+
+AMOUNT	0	95	(?:EUR|USD|GBP|€|\$|£)\s*[\d.,]+\s*(?:million|M|k|bn)?|[\d.,]+\s*(?:EUR|USD|GBP|€|\$|£)
+AMOUNT	0	90	(?i)\(\s*(?:zegge|in woorden)\s*:\s*[^)]*?eur(?:o|s)?\s*\)
+DATE	0	90	\b(?:\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{4}[./-]\d{1,2}[./-]\d{1,2})\b
+DATE	0	90	(?i)\b\d{1,2}\s+(?:januari|februari|maart|april|mei|juni|juli|augustus|september|oktober|november|december)\s*\d{0,4}\b
+DATE	0	90	(?i)\b(?:maandag|dinsdag|woensdag|donderdag|vrijdag|zaterdag|zondag)\s+\d{1,2}\s+(?:januari|februari|maart|april|mei|juni|juli|augustus|september|oktober|november|december)\s*\d{0,4}\b
+DATE	0	90	(?i)\b\d{1,2}(?:st|nd|rd|th)\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)[,\s]+\d{2,4}\b
+DATE	0	90	(?i)\b\d{1,2}\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s*\d{0,4}\b
+DATE	0	90	(?i)\b(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2},?\s+\d{2,4}\b
+DATE	0	90	(?i)\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),?\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2},?\s+\d{2,4}\b
+IP_ADDRESS	0	100	\b(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\b
+IP_ADDRESS	0	90	\b(?!(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}\b)(?:[0-9a-fA-F]{1,4}:){3,7}[0-9a-fA-F]{1,4}\b
+CRYPTO_WALLET	0	95	\b0x[0-9a-fA-F]{40}\b
+MAC_ADDRESS	0	95	\b(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}\b
+GPS_COORDINATES	0	90	\b-?\d{1,3}\.\d{4,}\s*,\s*-?\d{1,3}\.\d{4,}\b
+ADDRESS	0	85	\d{5}\s+([A-Z][A-Za-zÀ-ÿ\-']+\s*,\s*[A-Z][A-Za-zÀ-ÿ\-']+)(?=\s*$|\s*\n)
+PASSPORT	0	70	\b[A-Z]{2,4}\d{6,9}\b
+NATIONAL_ID	0	85	\b[A-Z]{2}-DL-[A-Z0-9]{4,}\b
+KVK_NUMBER	0	85	\b[A-Z]{2}-REG-\d{4,}\b
+USERNAME	0	85	\b[A-Z]{2,}-[A-Z]{2,}-[A-Z]{2,}-\d{2,}\b
+API_KEY	1	90	(?i)(?:api[- ]sleutels?|api[- ]key|apikey|API\s*token)[\s:=]+[\"']?([a-zA-Z0-9_\-]{15,})[\"']?
+PASSWORD	1	90	(?i)(?:wachtwoord(?:en)?|password|passwd|pwd)(?:\s*\([^)]*\))?[\s:=]+[\"']?([^\s\"'\n\)]{4,})[\"']?
+USERNAME	1	85	(?i)(?:gebruikersnaam(?:en)?|gebruikersnamen|username|user\s*name)[\s:=]+[\"']?([a-zA-Z0-9_.\-]{3,})[\"']?
+BSN	1	90	(?i)(?:burgerservicenummer|bsn)[\s:=]*(\d{8,9})(?!\d)
+PASSPORT	1	85	(?i)(?:paspoortnummer|paspoort|passport\s*number)\s*[:=]\s*([A-Z]{2,4}\d{5,9})(?!\d)
+COMPANY	1	90	(?i)ten name van\s*:\s*([^\n,]+?)(?=\s*(?:,|\n|$))
+COMPANY	1	85	(?i)ten name van\s+([^\n,]+?)(?=,|\n|$)
+USERNAME	1	85	(?i)(?:gebruikersnaam(?:en)?|gebruikersnamen|username)[^\(\n]*\(bijv\.\s*([a-zA-Z0-9_.\-]+)\)
+PASSWORD	1	90	(?i)(?:wachtwoord(?:en)?|password)[^\(\n]*\(bijv\.\s*([^\s\)]+)\)
+API_KEY	1	90	(?i)(?:api[- ]sleutel(?:s)?|api[- ]key)[^\(\n]*\(bijv\.\s*([a-zA-Z0-9_\-]+)\)
+IBAN	1	95	(?i)(?:IBAN|bankrekening|rekeningnummer)[\s:=]*([A-Z]{2}\d{2}\s*[A-Z]{4}\s*\d{4}\s*\d{4}\s*\d{2})(?=BIC|Ten|[\s,\n]|$)
+IBAN	1	95	(?i)(?:IBAN|bankrekening|rekeningnummer)[\s:=]*([A-Z]{2}\d{2}[A-Z]{4}\d{4}\d{4}\d{2})(?=BIC|Ten|[\s,\n]|$)
+CREDIT_CARD	1	95	(?i)(?:creditcard|credit\s*card)[\s:=]*([\d\s\-]{13,25})
+DATE	1	90	(?i)(?:vervaldatum|expir(?:y|ation)\s*date)(?:\s+\w+)?[\s:=]*(\d{1,2}/\d{2}(?:/\d{2,4})?)
+NATIONAL_ID	1	90	(?i)(?:rijbewijsnummer|driver(?:'s)?\s*license\s*(?:number)?)[\s:=]*([A-Z]{2}-DL-[A-Z0-9]{4,})
+KVK_NUMBER	1	90	(?i)(?:kvk[- ]?achtig\s*nummer|company\s*registration)[\s:=]*([A-Z]{2}-REG-\d{4,})
+DATE	1	90	(?i)datum[\s:=]*(\d{1,2}[./-]\d{1,2}[./-]\d{2,4})
+DATE	1	90	(?i)dated[\s:=]*(\d{1,2}(?:st|nd|rd|th)?\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:,?\s+\d{2,4})?)
+DATE	1	90	(?i)dated[\s:=]*(\d{1,2}[./-]\d{1,2}[./-]\d{2,4})
+ACCOUNT_NUMBER	1	90	(?i)(?:a/c\s*no\.?|account\s*(?:number|no\.?))[\s:=]*([A-Z0-9]{2,4}(?:[ \t]+[A-Z0-9]{2,})+)
+ACCOUNT_NUMBER	1	90	(?i)(?:a/c\s*no\.?|account\s*(?:number|no\.?))[\s:=]*([A-Z]{2}\d{2}(?:[ \t]+[A-Z0-9]{2,})+)
+DATE_OF_BIRTH	1	95	(?i)geboren\s+op\s*(\d{1,2}[./-]\d{1,2}[./-]\d{2,4})
+INVOICE_NUMBER	1	90	(?i)\b(?:referentie|reference)(?: number|nummer)?[ \t]*(?:[:=][ \t]*|[ \t]+(?=[A-Za-z0-9-]*\d))([A-Za-z0-9-]+)
+INVOICE_NUMBER	1	90	(?i)(?:intern\s+)?ticketnummer[\s:=]*([A-Za-z0-9\-]+)
+INVOICE_NUMBER	1	90	(?i)support\s+ticket[\s:=]*([A-Za-z0-9\-]+)
+COMPANY	1	90	(?i)employer[\s:=]*([A-Za-z0-9][A-Za-z0-9 \t\-'.&]+?(?:Inc\.?|Ltd\.?|LLC|L\.L\.C\.?|Corp\.?|Co\.?)(?=[\s,;\n]|$))
+COMPANY	1	85	(?i)employer[\s:=]*([A-Za-z0-9][A-Za-z0-9 \t\-'.&]{3,80}?)(?=\s*$|\s*\n|\s+Employee\s+ID|\s+Address|\s+Driver|\s+Home\s+Address)
+EMPLOYEE_ID	1	90	(?i)employee\s*id[\s:=]*([A-Za-z0-9]+-[A-Za-z0-9\-]+)
+ACCOUNT_NUMBER	1	90	(?i)account\s*(?:number|no\.?)[\s:=]*(\d{8,17})
+ACCOUNT_NUMBER	1	90	(?i)routing\s*(?:number|no\.?)[\s:=]*(\d{8,9})
+COMPANY	1	90	(?i)bank\s+name[\s:=]*([A-Za-z0-9][A-Za-z0-9 \t\-'.&]+?(?:Inc\.?|Ltd\.?|LLC|L\.L\.C\.?|Corp\.?|Co\.?|Bank)(?=\.|[\s,;\n]|$))
+USERNAME	1	85	(?i)(?:servernaam|server\s*name)[\s:=]*([A-Za-z0-9\-_.]+)
+BIC	1	95	(?i)(?:BIC|SWIFT(?:\s*code)?)[\s:=]*([A-Z]{4}[A-Z]{2}[A-Z0-9]{2})(?:(?!Ten|PARTNERS|V\.O\.F\.)[A-Z0-9]{3})?(?=[\s,]|Ten|Artikel|Extra|PARTNERS|V\.O\.F\.|$)
+PERSON	1	92	(?i)(?<!bank\s)(?:naam|name)\s*:\s*([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ \t\-'.]{2,80}?)(?=\s*$|\s*\n|Rijbewijs|KvK|E-mail|Telefoon|Adres|Address)
+PERSON	1	92	(?i)from\s*:\s*name\s*:\s*([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ \t\-'.]{2,80}?)(?=\s*$|\s*\n|Address|E-mail|Telefoon)
+FIRST_NAME	1	92	(?i)first\s+name[\s:=]*([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ\-']{1,60}?)(?=\s*$|\s*\n|\s+Last\s+name|\s+Employer|\s+Address|\s+Employee)
+LAST_NAME	1	92	(?i)last\s+name(?:\s+in\s+uppercase)?[\s:=]*([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ\-']{1,60}?)(?=\s*$|\s*\n|\s+First\s+name|\s+Employer|\s+Address|\s+Employee)
+PERSON	1	90	(?i)opdrachtgever\s*:\s*([A-Za-z][A-Za-z \t\-'.]{2,60}?)(?=Geboren|Burgerservicenummer|Opdrachtnemer|$)
+PERSON	1	95	(?i)contactpersoon\s*:\s*(?:Mevrouw|De heer|Mr\.|Mrs\.)?\s*([A-Za-zÀ-ÿ][a-zà-ÿ\-]+\s+van\s+(?:der|den)\s+[A-Za-zÀ-ÿ][a-zà-ÿ\-]+)(?=\s*$|\s*\n|Functie|E-mail|E-mailadres|Telefoon)
+PERSON	1	90	(?i)contactpersoon\s*:\s*(?:Mevrouw|De heer|Mr\.|Mrs\.)?\s*([A-Za-z][A-Za-z \t\-'.]{2,80}?)(?=E-mail|E-mailadres|Telefoon|Functie|$)
+PERSON	1	90	(?i)(?:geachte|beste)\s+(?:heer|mevrouw|dhr\.?|mw\.?|mr\.?|dr\.?)\s+([A-Za-zÀ-ÖØ-öø-ÿß][A-Za-zÀ-ÖØ-öø-ÿß\s\-'.]{2,80}?)(?=,|\.|$|\n)
+PERSON	1	85	(?i)(?:de heer|mevrouw|naamnotatie)[^,\n]*,?\s*([A-Z]\.[A-Z]\.?)(?=[\s,.\n]|$)
+PERSON	1	90	(?i)handtekening\s+opdrachtgever\s*:\s*([A-Za-z][A-Za-z \t\-'.]{2,60}?)(?=Handtekening\s+Opdrachtnemer\s*:|$)
+PERSON	1	90	(?i)handtekening\s+opdrachtnemer\s*:\s*([A-Za-z][A-Za-z \t\-'.]{2,60}?)(?=Blue|Artikel|Extra|$)
+COMPANY	1	90	(?i)opdrachtnemer\s*:\s*([A-Za-z][A-Za-z0-9 \t\-'.&]{2,80}?(?:B\.V\.|BV|N\.V\.|NV|V\.O\.F\.))(?=\s*(?:KvK|Postadres|Vestigingsadres|Contactpersoon)|$)
+COMPANY	1	85	([A-Za-z][A-Za-z0-9 \t\-'.]*?(?:B\.V\.|BV|N\.V\.|NV|V\.O\.F\.))(?=Extra|Artikel|\n|$)
+COMPANY	1	90	(?i)handelend onder de naam\s+([A-Za-z][A-Za-z0-9 \t\-'.]+?)(?=,|\n|Adres|$)
+COMPANY	1	90	(?i)(?:opdrachtnemer|ondertekend\s+namens)\s*:\s*([A-Z0-9][A-Za-z0-9 \t\-'.&]+?(?:V\.O\.F\.|B\.V\.|N\.V\.))(?=\s*(?:,|\n|Contactpersoon|Postadres|KvK)|$)
+PERSON	1	85	(?:^|[\n•])\s*([A-Za-zÀ-ÖØ-öø-ÿß][A-Za-zÀ-ÖØ-öø-ÿß\s\-'.]{2,50})\s*,\s*(?:wonende|telefoon|e-mail)
+PERSON	1	88	\b([A-Z]\.(?:\s*[A-Z]\.)*\s*[A-ZÀ-ÿ][a-zà-ÿ\-']+(?:\s+[A-ZÀ-ÿ][a-zà-ÿ\-']+)*)(?=[\s,.]|$)
+PERSON	1	90	(?i)(?:mr\.|dhr\.|mw\.|ms\.|mrs\.)\s+([A-ZÀ-ÿ][a-zà-ÿ\-]+\s+[A-ZÀ-ÿ][a-zà-ÿ\-]+)(?=\s*$|\s*\n|E-mail|Adres|Telefoon)
+PERSON	1	90	(?i)(?:mevrouw|ms\.|mrs\.)\s+([A-ZÀ-ÿ][a-zà-ÿ\-]+(?:\s+[A-Za-zà-ÿ\-']+)*(?:\s+van\s+(?:der|den)\s+[A-ZÀ-ÿ][a-zà-ÿ\-]+)?)(?=\s*$|\s*\n|\s+\d+\.|\n\s*\d+\.|Functie|E-mail|Adres|Telefoon|\()
+PERSON	1	88	\b([A-Z]\.(?:\s*[A-Z]\.)*\s*[A-ZÀ-ÿ][a-zà-ÿ\-']+(?:\s+[A-ZÀ-ÿ][a-zà-ÿ\-']+)*)(?=[\s,.]|$)
+ADDRESS	0	91	(?i)\b([A-Za-zÀ-ÿ\-']+(?:[ \t]+[A-Za-zÀ-ÿ\-']+)*[ \t]+\d{1,5}[a-zA-Z]?)[ \t]*,[ \t]*([A-Z]\d{2}[ \t]*[A-Z]\d{3})[ \t]+([A-Z][A-Za-zÀ-ÿ\-']+(?:[ \t]+[A-Za-zÀ-ÿ\-']+)*)[ \t]*,[ \t]*([A-Z][A-Za-zÀ-ÿ\-']+)\b
+ADDRESS	0	91	(?i)\b(\d{1,5}[ \t]+[A-Za-zÀ-ÿ\-']+(?:[ \t]+[A-Za-zÀ-ÿ\-']+)*)[ \t]*,[ \t]*([A-Z][A-Za-zÀ-ÿ\-']+(?:[ \t]+[A-Z][A-Za-zÀ-ÿ\-']+)*)[ \t]*,[ \t]*([A-Z]{2})[ \t]+(\d{5}(?:-\d{4})?)\b
+ADDRESS	0	91	(?i)\b(\d{1,5}[ \t]+[A-Za-zÀ-ÿ\-']+(?:[ \t]+[A-Za-zÀ-ÿ\-']+)*[ \t]*,[ \t]*(?:Suite|Apt\.?)[ \t]+[A-Za-z0-9\-]+)[ \t]*,[ \t]*([A-Z][A-Za-zÀ-ÿ\-']+(?:[ \t]+[A-Z][A-Za-zÀ-ÿ\-']+)*)[ \t]*,[ \t]*([A-Z]{2})[ \t]+(\d{5}(?:-\d{4})?)\b
+ADDRESS	0	91	(?i)\b(\d{1,5}[ \t]+[A-Za-zÀ-ÿ\-']+(?:[ \t]+[A-Za-zÀ-ÿ\-']+)*[ \t]*,[ \t]*(?:Suite|Apt\.?)[ \t]+[A-Za-z0-9\-]+)[ \t]+([A-Z][A-Za-zÀ-ÿ\-']+(?:[ \t]+[A-Z][A-Za-zÀ-ÿ\-']+)*)[ \t]*,[ \t]*([A-Z]{2})[ \t]+(\d{5}(?:-\d{4})?)\b
+ADDRESS	0	91	(?i)\b(\d{1,5}[ \t]+[A-Za-zÀ-ÿ\-']+(?:[ \t]+[A-Za-zÀ-ÿ\-']+)*)[ \t]*,[ \t]*([A-Z][A-Za-zÀ-ÿ\-']+(?:[ \t]+[A-Z][A-Za-zÀ-ÿ\-']+)*)[ \t]*,[ \t]*([A-Z]{2})[ \t]+(\d{5}(?:-\d{4})?)[ \t]*(?:,[ \t]*United[ \t]+States)?\b
+ADDRESS	0	91	(?i)\b(\d{1,5}[ \t]+[A-Za-zÀ-ÿ\-']+(?:[ \t]+[A-Za-zÀ-ÿ\-']+)*)[ \t]*,[ \t]*([A-Z]{2})[ \t]+(\d{5}(?:-\d{4})?)\b

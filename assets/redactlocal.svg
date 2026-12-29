@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>RedactLocal</title>
+  <defs>
+    <linearGradient id="navy" x2="0.35" y2="1">
+      <stop stop-color="#213F55"/>
+      <stop offset="1" stop-color="#0B192C"/>
+    </linearGradient>
+    <linearGradient id="mint" x1="0.25" x2="0.8" y2="1">
+      <stop stop-color="#8FFFE1"/>
+      <stop offset="1" stop-color="#16C5AB"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="12" width="240" height="240" rx="56" fill="#061525" opacity=".24"/>
+  <rect x="8" y="6" width="240" height="240" rx="56" fill="url(#navy)"/>
+  <path fill="url(#mint)" d="M128 30 211 59v57c0 52-34 90-83 110-49-20-83-58-83-110V59z"/>
+  <path fill="#fff" opacity=".18" d="M128 30v196c-49-20-83-58-83-110V59z"/>
+  <g fill="#102639">
+    <rect x="76" y="79" width="104" height="20" rx="5"/>
+    <rect x="76" y="114" width="64" height="20" rx="5"/>
+    <rect x="151" y="114" width="29" height="20" rx="5"/>
+    <rect x="94" y="149" width="68" height="20" rx="5"/>
+  </g>
+</svg>

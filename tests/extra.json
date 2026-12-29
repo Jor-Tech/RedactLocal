@@ -1,0 +1,256 @@
+[
+  {
+    "text": "Één 🔐 BSN: 123 456 782",
+    "expected": [
+      {
+        "type": "BSN",
+        "value": "123 456 782",
+        "start": 11,
+        "end": 22
+      }
+    ]
+  },
+  {
+    "text": "KvK: 12345678",
+    "expected": [
+      {
+        "type": "KVK_NUMBER",
+        "value": "12345678",
+        "start": 5,
+        "end": 13
+      }
+    ]
+  },
+  {
+    "text": "Geboortedatum: 12-05-1990",
+    "expected": [
+      {
+        "type": "DATE_OF_BIRTH",
+        "value": "12-05-1990",
+        "start": 15,
+        "end": 25
+      }
+    ]
+  },
+  {
+    "text": "Bel 06 12345678",
+    "expected": [
+      {
+        "type": "PHONE_NUMBER",
+        "value": "06 12345678",
+        "start": 4,
+        "end": 15
+      }
+    ]
+  },
+  {
+    "text": "Beste Zoë van den Berg,",
+    "expected": [
+      {
+        "type": "PERSON",
+        "value": "Zoë van den Berg",
+        "start": 6,
+        "end": 22
+      }
+    ]
+  },
+  {
+    "text": "Met vriendelijke groet,\nDaniëlle de Jonge",
+    "expected": [
+      {
+        "type": "PERSON",
+        "value": "Daniëlle de Jonge",
+        "start": 24,
+        "end": 41
+      }
+    ]
+  },
+  {
+    "text": "de brief is ondertekend door jan van den berg.",
+    "expected": [
+      {
+        "type": "PERSON",
+        "value": "jan van den berg",
+        "start": 29,
+        "end": 45
+      }
+    ]
+  },
+  {
+    "text": "Adres: Kerkstraat 12, 1017 GX Amsterdam",
+    "expected": [
+      {
+        "type": "ADDRESS",
+        "value": "Kerkstraat 12, 1017 GX Amsterdam",
+        "start": 7,
+        "end": 39
+      }
+    ]
+  },
+  {
+    "text": "The price rose quickly. Please mark this file.",
+    "expected": []
+  },
+  {
+    "text": "Artikel 3 – Vertrouwelijkheid",
+    "expected": []
+  },
+  {
+    "text": "Versie 2.4 is beschikbaar.",
+    "expected": []
+  },
+  {
+    "text": "Factuurnummer: INV-2024-00321",
+    "expected": [
+      {
+        "type": "INVOICE_NUMBER",
+        "value": "INV-2024-00321",
+        "start": 15,
+        "end": 29
+      }
+    ]
+  },
+  {
+    "text": "IPv6: 2001:db8::1",
+    "expected": [
+      {
+        "type": "IP_ADDRESS",
+        "value": "2001:db8::1",
+        "start": 6,
+        "end": 17
+      }
+    ]
+  },
+  {
+    "text": "MAC: 12:34:56:78:9A:BC",
+    "expected": [
+      {
+        "type": "MAC_ADDRESS",
+        "value": "12:34:56:78:9A:BC",
+        "start": 5,
+        "end": 22
+      }
+    ]
+  },
+  {
+    "text": "SSN: 123-45-6789",
+    "expected": [
+      {
+        "type": "NATIONAL_ID",
+        "value": "123-45-6789",
+        "start": 5,
+        "end": 16
+      }
+    ]
+  },
+  {
+    "text": "Kaart 4111 1111 1111 1111",
+    "expected": [
+      {
+        "type": "CREDIT_CARD",
+        "value": "4111 1111 1111 1111",
+        "start": 6,
+        "end": 25
+      }
+    ]
+  },
+  {
+    "text": "Mail a+b@example.org.",
+    "expected": [
+      {
+        "type": "EMAIL_ADDRESS",
+        "value": "a+b@example.org",
+        "start": 5,
+        "end": 20
+      }
+    ]
+  },
+  {
+    "text": "Wachtwoord: voorbeeld!42",
+    "expected": [
+      {
+        "type": "PASSWORD",
+        "value": "voorbeeld!42",
+        "start": 12,
+        "end": 24
+      }
+    ]
+  },
+  {
+    "text": "Bedrijf: Blue Oak Consulting B.V.",
+    "expected": [
+      {
+        "type": "COMPANY",
+        "value": "Blue Oak Consulting B.V.",
+        "start": 9,
+        "end": 33
+      }
+    ]
+  },
+  {
+    "text": "Betaling naar BE68 5390 0754 7034.",
+    "expected": [
+      {
+        "type": "IBAN",
+        "value": "BE68 5390 0754 7034",
+        "start": 14,
+        "end": 33
+      }
+    ]
+  },
+  {
+    "text": "Betaling naar GB82 WEST 1234 5698 7654 32.",
+    "expected": [
+      {
+        "type": "IBAN",
+        "value": "GB82 WEST 1234 5698 7654 32",
+        "start": 14,
+        "end": 41
+      }
+    ]
+  },
+  {
+    "text": "Betaling naar DE89 3704 0044 0532 0130 00.",
+    "expected": [
+      {
+        "type": "IBAN",
+        "value": "DE89 3704 0044 0532 0130 00",
+        "start": 14,
+        "end": 41
+      }
+    ]
+  },
+  {
+    "text": "Betaling naar nl91 abna 0417 1643 00.",
+    "expected": [
+      {
+        "type": "IBAN",
+        "value": "nl91 abna 0417 1643 00",
+        "start": 14,
+        "end": 36
+      }
+    ]
+  },
+  {
+    "text": "Betaling naar FR14 2004 1010 0505 0001 3M02 606.",
+    "expected": [
+      {
+        "type": "IBAN",
+        "value": "FR14 2004 1010 0505 0001 3M02 606",
+        "start": 14,
+        "end": 47
+      }
+    ]
+  },
+  {
+    "text": "Betaling naar NL91ABNA0417164301.",
+    "expected": [
+      {
+        "type": "IBAN",
+        "value": "NL91ABNA0417164301",
+        "start": 14,
+        "end": 32
+      }
+    ]
+  }
+]

@@ -1,0 +1,25 @@
+[
+  {
+    "text": "Contact john@example.com or +31 20 123 4567.",
+    "expected": [
+      {"type": "EMAIL_ADDRESS", "start": 8, "end": 24, "value": "john@example.com"},
+      {"type": "PHONE_NUMBER", "start": 28, "end": 43, "value": "+31 20 123 4567"}
+    ]
+  },
+  {
+    "text": "IBAN NL91ABNA0417164300 and 100 EUR.",
+    "expected": [
+      {"type": "IBAN", "start": 5, "end": 23, "value": "NL91ABNA0417164300"},
+      {"type": "AMOUNT", "start": 28, "end": 35, "value": "100 EUR"}
+    ]
+  },
+  {
+    "text": "Date: April 22, 2025. Account Number: 021000489. Routing Number: 121000358. Bank Name: First National Bank.",
+    "expected": [
+      {"type": "DATE", "start": 6, "end": 20, "value": "April 22, 2025"},
+      {"type": "ACCOUNT_NUMBER", "start": 38, "end": 47, "value": "021000489"},
+      {"type": "ACCOUNT_NUMBER", "start": 65, "end": 74, "value": "121000358"},
+      {"type": "COMPANY", "start": 87, "end": 106, "value": "First National Bank"}
+    ]
+  }
+]

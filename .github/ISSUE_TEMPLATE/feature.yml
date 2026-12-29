@@ -1,0 +1,25 @@
+name: Feature request
+description: Suggest an improvement to RedactLocal
+title: "[Feature] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This request will be public. Describe the workflow using fictional examples.
+        Keep real documents, personal information, private paths and logs out of the report.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would make that easier?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you have considered
