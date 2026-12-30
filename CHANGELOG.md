@@ -2,11 +2,24 @@
 
 ## Unreleased
 
-- Review Word documents (.docx) locally with page layout, tables, pictures and OCR. Export a PDF that preserves the visible layout, or copy the redacted text from the toolbar. No office suite is required.
-- Use **Paste from clipboard** or right-click in the text editor and choose **Paste**.
-- PDF labels now share a standard size and use available space. Preview and export use the same label placement.
-- Choose **Download and enable** for Piiranha or WikiNeural to activate the model after verification. Both remain limited to noncommercial use.
-- Try detection and export with a Dutch Word form and Dutch and English sample PDFs linked from the README.
+## v0.1.3
+
+### Word documents
+
+- Open a DOCX file locally without installing an office suite. Review text, tables and pictures with the same selection, search and OCR tools you use for PDFs.
+- Choose **Export PDF** to keep the layout shown in the preview. RedactLocal builds a new PDF from the redacted page images. The exported text is no longer selectable or searchable. Check every page against the original because fonts and page breaks can differ from Word.
+- Use **Copy** to copy redacted Word text from all pages. Images, formatting and OCR transcriptions are omitted. If the page layout cannot be loaded, you can still review and copy any readable text.
+
+### Other improvements
+
+- Paste text with **Paste from clipboard** or right-click in the text editor and choose **Paste**.
+- Replacement labels use a consistent size where space allows. Preview and export use the same label placement.
+- **Download and enable** activates Piiranha and WikiNeural individually after each download is verified. Both models remain limited to noncommercial use.
+- Try the fictional Dutch Word form and five Dutch and English sample PDFs linked in the README.
+
+### Building from source
+
+- Building RedactLocal now requires Rust 1.93 or later. The Linux installer checks this automatically.
 
 ## v0.1.2
 

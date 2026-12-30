@@ -286,15 +286,15 @@ The [model code](src/ai.rs) verifies downloads with SHA-256. The PII models use 
 
 The [release workflow](.github/workflows/release.yml) builds on four native GitHub runners. Use **Actions → Release RedactLocal → Run workflow** to test a revision. Choose **all** for a complete set of packages and checksums or a single platform to retest one build. Manual runs never publish a release, even when run against a tag.
 
-Each build runs the Rust test suite and four PDF tests using bundled OCR, loads ONNX Runtime, checks the GLM executable, then checks the packaged application again. Windows also tests unattended installation and removal. To test real model inference, select **Test all optional models** on a manual run. This downloads about 2.2 GB per runner into temporary storage. The test uses generated text and checks both PII models, TrOCR, both PP-OCRv6 readers, line detection and repeated GLM calls. Observe the noncommercial conditions for the two PII models. The test data and model cache stay out of release artifacts.
+Each build runs the Rust test suite and five OCR tests for PDFs and Word documents using the bundled Tesseract engine, loads ONNX Runtime, checks the GLM executable, then checks the packaged application again. Windows also tests unattended installation and removal. To test real model inference, select **Test all optional models** on a manual run. This downloads about 2.2 GB per runner into temporary storage. The test uses generated text and checks both PII models, TrOCR, both PP-OCRv6 readers, line detection and repeated GLM calls. Observe the noncommercial conditions for the two PII models. The test data and model cache stay out of release artifacts.
 
-To prepare a release, update the version in `Cargo.toml` and the lockfile. Write a matching section in [CHANGELOG.md](CHANGELOG.md), for example `## v0.1.2`, with meaningful user-facing bullet points. Run the verification commands below. The preflight rejects missing, duplicate, empty and placeholder entries and checks the third-party inventory before the four platform builds start.
+To prepare a release, update the version in `Cargo.toml` and the lockfile. Write a matching section in [CHANGELOG.md](CHANGELOG.md), for example `## v0.1.3`, with meaningful user-facing bullet points. Run the verification commands below. The preflight rejects missing, duplicate, empty and placeholder entries and checks the third-party inventory before the four platform builds start.
 
 Push a reviewed `vX.Y.Z` tag matching the package version to publish. After the builds succeed, the workflow checks the five filenames, writes SHA-256 checksums, verifies the tag still points to the built revision and publishes the extracted changelog entry as the GitHub release body. The Updates tab displays it in its original language. Only the publish job receives write access.
 
 For each release, use the matching GitHub tag to get the source and build scripts. Preserve the licence and attribution files when redistributing the app. Review any native libraries bundled by your build, including their source distribution requirements.
 
-For a local Linux package build, install the [workflow dependencies](.github/workflows/release.yml), Python 3, CMake 3.22+ and Rust. Run `bash packaging/data.sh` followed by `python3 packaging/build.py linux-x64 0.1.2` from the repository root. Packages appear under `target/dist/`. The build verifies the pinned archives for ONNX Runtime, llama.cpp and the AppImage tool. On Intel Macs, the workflow builds Tesseract, Leptonica and libpng from verified sources to avoid rebuilding Homebrew’s full dependency tree. RedactLocal passes rendered PNG images to Tesseract on every platform. The Rust package build uses a separate Cargo directory by default to keep `./start.sh` usable.
+For a local Linux package build, install the [workflow dependencies](.github/workflows/release.yml), Python 3, CMake 3.22+ and Rust. Run `bash packaging/data.sh` followed by `python3 packaging/build.py linux-x64 0.1.3` from the repository root. Packages appear under `target/dist/`. The build verifies the pinned archives for ONNX Runtime, llama.cpp and the AppImage tool. On Intel Macs, the workflow builds Tesseract, Leptonica and libpng from verified sources to avoid rebuilding Homebrew’s full dependency tree. RedactLocal passes rendered PNG images to Tesseract on every platform. The Rust package build uses a separate Cargo directory by default to keep `./start.sh` usable.
 
 ## Verification
 
@@ -306,7 +306,7 @@ cargo fmt --check
 ./tests/update.sh
 python3 -m unittest discover -s tests -p test_release.py
 python3 packaging/notices.py
-python3 packaging/release_notes.py 0.1.2
+python3 packaging/release_notes.py 0.1.3
 ```
 
 The installer and updater tests use temporary directories and local substitutes for package management, Rust setup and compilation. The updater test uses two local Git repositories to check fast-forward updates, local changes, failed fetches and recovery after a failed build.

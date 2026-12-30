@@ -1,2 +1,3 @@
-# Preserve PDF byte offsets on checkouts with line ending conversion.
+# Keep binary test documents intact on all platforms.
 tests/pdfs/*.pdf binary
+tests/docs/*.docx binary

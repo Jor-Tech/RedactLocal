@@ -119,7 +119,8 @@ def rust(binary, licenses, digest, version):
     run(test)
     run(test, "--ignored", "--exact", *["document::tests::" + name for name in
         ["crop_ocr_maps_words_back_to_original_pdf", "expand_scan_by_whole_words",
-         "adjust_scanned_pdf_and_export", "ocr"]])
+         "adjust_scanned_pdf_and_export", "ocr",
+         "word_image_only_uses_ocr_without_exporting_transcriptions"]])
     if os.getenv("TEST_MODELS") == "yes":
         with tempfile.TemporaryDirectory() as cache:
             isolated = dict(env, REDACTLOCAL_CACHE=cache, REDACTLOCAL_FETCH_TEST_MODELS="1")
