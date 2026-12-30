@@ -1,3 +1,5 @@
+pub mod docx;
+mod labels;
 mod origin;
 mod related;
 use crate::i18n::tr;
@@ -24,6 +26,30 @@ use std::{
 pub enum Source {
     Pdf(Arc<Vec<u8>>),
     Text(String),
+    // A Word PDF is for review only. Never serialize it as a user export.
+    Word(Arc<Vec<u8>>),
+    WordText(String),
+}
+impl Source {
+    pub fn page_bytes(&self) -> Option<&Arc<Vec<u8>>> {
+        match self {
+            Self::Pdf(data) | Self::Word(data) => Some(data),
+            Self::Text(_) | Self::WordText(_) => None,
+        }
+    }
+
+    pub fn export_extension(&self) -> Option<&'static str> {
+        match self {
+            Self::Pdf(_) | Self::Word(_) => Some("pdf"),
+            Self::Text(_) => Some("txt"),
+            // A text-only fallback or edited draft has no layout to preserve.
+            Self::WordText(_) => None,
+        }
+    }
+
+    pub fn is_paged(&self) -> bool {
+        self.page_bytes().is_some()
+    }
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Mark {
@@ -211,7 +237,11 @@ impl Page {
         }
         Some((0..local.text.len(), Some(Arc::new(local))))
     }
+    #[cfg(test)]
     fn extract(page: &PdfPage) -> Result<Self> {
+        Self::extract_layer(page, false)
+    }
+    fn extract_layer(page: &PdfPage, word: bool) -> Result<Self> {
         let mut p = Page::default();
         let mut row = 0;
         let t = page.to_text_page(TextPageFlags::empty())?;
@@ -226,9 +256,17 @@ impl Page {
                 }
                 for c in line.chars() {
                     let Some(ch) = c.char() else { continue };
+                    let r = rect(c.quad().into());
+                    // Word can retain discretionary breaks inside email addresses.
+                    // Drop these before assigning byte offsets and glyph positions.
+                    if word
+                        && (matches!(ch, '\u{200b}' | '\u{feff}' | '\u{ad}' | '\u{2060}')
+                            || (!ch.is_whitespace() && (!r.is_positive() || !r.is_finite())))
+                    {
+                        continue;
+                    }
                     let a = p.text.len();
                     p.text.push(ch);
-                    let r = rect(c.quad().into());
                     if !ch.is_whitespace() && r.is_positive() {
                         p.glyphs.push((a, p.text.len(), row, r))
                     }
@@ -425,7 +463,7 @@ impl TextSelection {
         let m = pending.as_ref().unwrap_or_else(|| &review.marks[index]);
         let page = m.text_page(review);
         let glyphs = &page.glyphs;
-        let text_offsets = matches!(review.source, Source::Text(_)).then(|| {
+        let text_offsets = (!review.source.is_paged()).then(|| {
             page.text
                 .char_indices()
                 .map(|(i, _)| i)
@@ -807,7 +845,7 @@ impl Review {
                 {
                     continue;
                 }
-                if matches!(self.source, Source::Pdf(_)) && !unique(index, &boxes) {
+                if self.source.is_paged() && !unique(index, &boxes) {
                     continue;
                 }
                 matches.push(Occurrence {
@@ -836,7 +874,7 @@ impl Review {
     pub fn find_all(&self, re: &regex::Regex) -> Vec<Occurrence> {
         let mut hits = self.occurrences(re, None);
         // Insert regional OCR hits into the same page order as the text layer.
-        if matches!(self.source, Source::Pdf(_)) {
+        if self.source.is_paged() {
             hits.sort_by(|a, b| {
                 let (ra, rb) = (a.boxes[0], b.boxes[0]);
                 a.page
@@ -890,8 +928,10 @@ impl Review {
                 // Text documents have no rectangles. Compare their byte
                 // ranges instead, so one mark never covers the whole file.
                 covered = match &self.source {
-                    Source::Text(_) => m.hit.start <= range.start && range.end <= m.hit.end,
-                    Source::Pdf(_) => boxes
+                    Source::Text(_) | Source::WordText(_) => {
+                        m.hit.start <= range.start && range.end <= m.hit.end
+                    }
+                    Source::Pdf(_) | Source::Word(_) => boxes
                         .iter()
                         .all(|b| m.boxes.iter().any(|a| a.contains_rect(*b))),
                 };
@@ -924,7 +964,7 @@ impl Review {
     }
 
     pub fn next_unmarked_hit(&self, hits: &[Occurrence], current: usize) -> Option<usize> {
-        if matches!(self.source, Source::Text(_)) {
+        if !self.source.is_paged() {
             // Search hits are disjoint and in byte order. Sweep active marks
             // once, including adjacent or overlapping marks covering one hit.
             let mut active: Vec<_> = self.marks.iter().filter(|m| m.on).collect();
@@ -1037,11 +1077,74 @@ fn scale_for(page: &PdfPage, wanted: f32) -> Result<f32> {
     );
     Ok(wanted.min(5000. / side))
 }
+fn redact_page(
+    doc: &mut PdfDocument,
+    i: usize,
+    areas: &[(Rect, String)],
+    tags: bool,
+    word: bool,
+) -> Result<PdfPage> {
+    let mut page = doc.load_pdf_page(i as i32)?;
+    if areas.is_empty() {
+        return Ok(page);
+    }
+    for (r, _) in areas {
+        page.add_redact_annotation(bounds(*r))?;
+    }
+    let opts = PdfRedactOptions {
+        black_boxes: !tags,
+        ..PdfRedactOptions::pymupdf_default()
+    };
+    ensure!(
+        page.apply_redactions_with_options(opts)?,
+        "{} {}",
+        tr("Lakken mislukt op pagina", "Redaction failed on page"),
+        i + 1
+    );
+    if tags {
+        if word {
+            // Cover remaining vector strokes behind the label too. Paint all
+            // backgrounds before drawing any labels, including overlapping ones.
+            let inv = page
+                .ctm()?
+                .invert()
+                .context("Invalid Word page transform")?;
+            let mut commands = String::from("q 1 g\n");
+            for (r, _) in areas {
+                let (x, y) = inv.transform_xy(r.left(), r.top());
+                let (right, bottom) = inv.transform_xy(r.right(), r.bottom());
+                commands.push_str(&format!(
+                    "{x:.4} {y:.4} {:.4} {:.4} re f\n",
+                    right - x,
+                    bottom - y
+                ));
+            }
+            commands.push_str("Q\n");
+            page.insert_contents(doc, commands.as_bytes(), true)?;
+        }
+        labels::draw(doc, &mut page, areas)?;
+    }
+    Ok(page)
+}
+pub fn render_labels(
+    bytes: &[u8],
+    word: bool,
+    i: usize,
+    areas: &[(Rect, String)],
+) -> Result<(ColorImage, Rect)> {
+    let mut doc = PdfDocument::from_bytes(bytes)?;
+    let page = redact_page(&mut doc, i, areas, true, word)?;
+    render_page(&page)
+}
+
 pub fn render(bytes: &[u8], i: usize) -> Result<(ColorImage, Rect)> {
     let doc = PdfDocument::from_bytes(bytes)?;
     let page = doc.load_pdf_page(i as i32)?;
+    render_page(&page)
+}
+fn render_page(page: &PdfPage) -> Result<(ColorImage, Rect)> {
     let size = rect(page.bounds()?);
-    let z = scale_for(&page, 2000. / size.width().max(size.height()))?;
+    let z = scale_for(page, 2000. / size.width().max(size.height()))?;
     let p = page.to_pixmap(
         &Matrix::new_scale(z, z),
         &Colorspace::device_rgb(),
@@ -1060,10 +1163,10 @@ impl Review {
         force_ocr: bool,
         progress: impl Fn(usize, usize) -> Result<()>,
     ) -> Result<Self> {
-        let pdf = match &source {
-            Source::Pdf(bytes) => Some(PdfDocument::from_bytes(bytes)?),
-            _ => None,
-        };
+        let pdf = source
+            .page_bytes()
+            .map(|bytes| PdfDocument::from_bytes(bytes))
+            .transpose()?;
         let n = if let Some(d) = &pdf {
             ensure!(
                 !d.needs_password()?,
@@ -1110,13 +1213,13 @@ impl Review {
             let page_progress = |step: usize| progress(8 + i * 100 + step, total_work);
             page_progress(0)?;
             let p = match &source {
-                Source::Text(s) => Page {
+                Source::Text(s) | Source::WordText(s) => Page {
                     text: s.clone(),
                     ..Default::default()
                 },
-                Source::Pdf(_) => {
+                Source::Pdf(_) | Source::Word(_) => {
                     let page = pdf.as_ref().unwrap().load_pdf_page(i as i32)?;
-                    let mut p = Page::extract(&page)?;
+                    let mut p = Page::extract_layer(&page, matches!(source, Source::Word(_)))?;
                     let native = p.glyphs.len();
                     page_progress(4)?;
                     if p.text.trim().is_empty() || force_ocr {
@@ -1385,6 +1488,14 @@ impl Review {
         mark.fragment = Some(Arc::new(text));
     }
 
+    pub fn clipboard_text(&self, tags: bool) -> Result<String> {
+        match self.source {
+            Source::Word(_) => self.word_text(tags),
+            Source::Text(_) | Source::WordText(_) => Ok(self.masked(tags)),
+            Source::Pdf(_) => anyhow::bail!("Clipboard text unavailable for PDF input"),
+        }
+    }
+
     pub fn masked(&self, tags: bool) -> String {
         let s = &self.pages[0].text;
         let mut out = String::new();
@@ -1408,6 +1519,28 @@ impl Review {
         }
         map
     }
+    pub fn areas(&self, i: usize) -> Result<Vec<(Rect, String)>> {
+        let mut areas = Vec::new();
+        for m in self.marks.iter().filter(|m| m.on && m.page == i) {
+            ensure!(
+                !m.boxes.is_empty(),
+                "{} {}",
+                tr(
+                    "Controleer ontbrekende markering op pagina",
+                    "Check missing highlight on page"
+                ),
+                i + 1
+            );
+            for &r in &m.boxes {
+                ensure!(
+                    r.is_finite() && r.is_positive(),
+                    tr("Ongeldige markering", "Invalid redaction")
+                );
+                areas.push((r, m.label.clone()));
+            }
+        }
+        Ok(areas)
+    }
     pub fn export(
         &self,
         path: &Path,
@@ -1416,66 +1549,28 @@ impl Review {
     ) -> Result<PathBuf> {
         let mut tmp = tempfile::NamedTempFile::new_in(path.parent().unwrap_or(Path::new(".")))?;
         match &self.source {
+            Source::Word(bytes) => {
+                ensure!(
+                    path.extension()
+                        .is_some_and(|ext| ext.eq_ignore_ascii_case("pdf")),
+                    tr(
+                        "Exporteer Word-documenten als PDF.",
+                        "Export Word documents as PDF."
+                    )
+                );
+                self.write_word_pdf(bytes, &mut tmp, tags, &progress)?;
+            }
+            Source::WordText(_) => anyhow::bail!(tr(
+                "De paginaopmaak ontbreekt. Kopieer de afgeschermde tekst.",
+                "Page layout unavailable. Copy the redacted text instead."
+            )),
             Source::Text(_) => tmp.write_all(self.masked(tags).as_bytes())?,
             Source::Pdf(bytes) => {
                 let mut doc = PdfDocument::from_bytes(bytes)?;
                 for i in 0..self.pages.len() {
                     progress(i, self.pages.len() + 1)?;
-                    let mut page = doc.load_pdf_page(i as i32)?;
-                    let mut areas = vec![];
-                    for m in self.marks.iter().filter(|m| m.on && m.page == i) {
-                        ensure!(
-                            !m.boxes.is_empty(),
-                            "{} {}",
-                            tr(
-                                "Controleer ontbrekende markering op pagina",
-                                "Check missing highlight on page"
-                            ),
-                            i + 1
-                        );
-                        for r in &m.boxes {
-                            let area = bounds(*r);
-                            ensure!(
-                                !area.is_empty(),
-                                tr("Ongeldige markering", "Invalid redaction")
-                            );
-                            page.add_redact_annotation(area)?;
-                            areas.push((area, &m.label));
-                        }
-                    }
-                    if areas.is_empty() {
-                        continue;
-                    }
-                    let opts = PdfRedactOptions {
-                        black_boxes: !tags,
-                        ..PdfRedactOptions::pymupdf_default()
-                    };
-                    ensure!(
-                        page.apply_redactions_with_options(opts)?,
-                        "{} {}",
-                        tr("Lakken mislukt op pagina", "Redaction failed on page"),
-                        i + 1
-                    );
-                    if tags {
-                        let (font, _, _) =
-                            page.insert_font(&mut doc, &InsertFontOptions::new("Helvetica"))?;
-                        let inv = page
-                            .ctm()?
-                            .invert()
-                            .context(tr("Ongeldige paginarotatie", "Invalid page rotation"))?;
-                        let mut cmds = String::from("q 0 g\n");
-                        for (r, label) in areas {
-                            let size = (r.height() * 0.72)
-                                .min(r.width() / (label.len() as f32 * 0.78))
-                                .min(11.);
-                            let (x, y) = inv.transform_xy(r.x0, r.y0 + r.height() * 0.72);
-                            let (u, v) = inv.transform_xy(r.x0 + 1., r.y0 + r.height() * 0.72);
-                            let (a, b) = (u - x, v - y);
-                            cmds.push_str(&format!("BT {font} {size:.4} Tf {a:.5} {b:.5} {:.5} {a:.5} {x:.4} {y:.4} Tm ({label}) Tj ET\n", -b));
-                        }
-                        cmds.push_str("Q\n");
-                        page.insert_contents(&mut doc, cmds.as_bytes(), true)?;
-                    }
+                    let areas = self.areas(i)?;
+                    redact_page(&mut doc, i, &areas, tags, false)?;
                 }
                 progress(self.pages.len(), self.pages.len() + 1)?;
                 let mut opts = PdfWriteOptions::default();
@@ -1957,7 +2052,7 @@ mod tests {
     }
 
     #[test]
-    fn file_drop_accepts_one_pdf_or_text_file() -> Result<()> {
+    fn file_drop_accepts_one_pdf_docx_or_text_file() -> Result<()> {
         use eframe::egui::*;
         let ctx = Context::default();
         crate::style::setup(&ctx);
@@ -2007,6 +2102,59 @@ mod tests {
         drop_files(&mut app, &[&unsupported]);
         assert!(app.job.is_none() && !app.error.is_empty());
         app.error.clear();
+        let word = temp.path().join("Sample.DoCx");
+        let mut doc = rdocx::Document::new();
+        doc.add_paragraph("test@example.org");
+        std::fs::write(&word, doc.to_bytes()?)?;
+        drop_files(&mut app, &[&word]);
+        let finish = |app: &mut crate::App| -> Result<()> {
+            let crate::Done::Scan(review) = app
+                .job
+                .take()
+                .unwrap()
+                .rx
+                .recv_timeout(std::time::Duration::from_secs(30))??
+            else {
+                panic!("Expected scan")
+            };
+            app.scanned(review);
+            Ok(())
+        };
+        finish(&mut app)?;
+        assert_eq!(app.file.as_ref(), Some(&word));
+        assert!(matches!(app.rev.as_ref().unwrap().source, Source::Word(_)));
+        assert!(app.word_draft.is_none());
+        assert!(
+            app.rev
+                .as_ref()
+                .unwrap()
+                .marks
+                .iter()
+                .any(|m| m.value == "test@example.org")
+        );
+        app.leave = Some(crate::Leave::EditWord);
+        crate::click_label("Naar teksteditor", |events| {
+            ctx.run(
+                RawInput {
+                    events,
+                    ..Default::default()
+                },
+                |ctx| app.confirm_leave(ctx),
+            )
+            .shapes
+        });
+        assert!(app.rev.is_none());
+        assert_eq!(app.text.trim(), "test@example.org");
+        app.text = "edited@example.org".into();
+        app.scan(None);
+        finish(&mut app)?;
+        app.rescan();
+        finish(&mut app)?;
+        assert_eq!(app.file.as_ref(), Some(&word));
+        assert!(
+            matches!(&app.rev.as_ref().unwrap().source, Source::WordText(text) if text=="edited@example.org")
+        );
+        app.clear();
         drop_files(&mut app, &[&path]);
         assert_eq!(app.file.as_ref(), Some(&path));
         let result = app
@@ -2532,6 +2680,134 @@ mod tests {
         Ok(())
     }
     #[test]
+    #[ignore = "Requires Tesseract nld+eng"]
+    fn word_image_only_uses_ocr_without_exporting_transcriptions() -> Result<()> {
+        use mupdf::{Colorspace, ImageFormat, Matrix, pdf::PdfDocument};
+        use rdocx::{Document, Length};
+        let Source::Pdf(input) = sample(false)? else {
+            unreachable!()
+        };
+        let pdf = PdfDocument::from_bytes(&input)?;
+        let page = pdf.load_pdf_page(0)?;
+        let dims = page.bounds()?;
+        let pixels = page.to_pixmap(
+            &Matrix::new_scale(3., 3.),
+            &Colorspace::device_rgb(),
+            false,
+            false,
+        )?;
+        let mut png = Vec::new();
+        pixels.write_to(&mut png, ImageFormat::PNG)?;
+        let mut doc = Document::new();
+        doc.add_picture(
+            &png,
+            "scan.png",
+            Length::emu((dims.width() * 12700.) as i64),
+            Length::emu((dims.height() * 12700.) as i64),
+        );
+        let dir = tempfile::tempdir()?;
+        let original = dir.path().join("scan.docx");
+        std::fs::write(&original, doc.to_bytes()?)?;
+        let review = Review::analyze(
+            docx::open(&original)?,
+            &Settings::default(),
+            false,
+            |_, _| Ok(()),
+        )?;
+        assert!(matches!(review.source, Source::Word(_)));
+        assert!(review.pages[0].ocr);
+        assert!(
+            review.marks.iter().any(|m| m.value == "test@example.org"),
+            "{}",
+            review.pages[0].text
+        );
+        assert!(!review.has_word_text());
+        assert!(review.clipboard_text(false).is_err());
+        let target = dir.path().join("image.docx");
+        assert!(review.export(&target, false, |_, _| Ok(())).is_err());
+        assert!(!target.exists());
+        let pdf = review.export(&dir.path().join("image.pdf"), false, |_, _| Ok(()))?;
+        let output = PdfDocument::from_bytes(&std::fs::read(pdf)?)?;
+        let ocr = Page::ocr(&output.load_pdf_page(0)?)?;
+        assert!(
+            !ocr.text.contains("example") && ocr.text.contains("Visible"),
+            "{}",
+            ocr.text
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn word_toolbar_offers_copy_and_pdf_only_and_keeps_safety_warning() -> Result<()> {
+        use eframe::egui::*;
+        let Source::Pdf(bytes) = sample(false)? else {
+            unreachable!()
+        };
+        let mut r = Review::analyze(Source::Word(bytes), &Settings::default(), false, |_, _| {
+            Ok(())
+        })?;
+        let ctx = Context::default();
+        crate::setup(&ctx);
+        let mut app = crate::App {
+            zoom: 1.,
+            ..Default::default()
+        };
+        let frame = |app: &mut crate::App, r: &mut Review, events| {
+            ctx.run(
+                RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900., 640.))),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| {
+                    app.workspace(ctx, r, false);
+                },
+            )
+            .shapes
+        };
+        let visible = |shapes: &[epaint::ClippedShape], label: &str| {
+            shapes.iter().any(|s| {
+            matches!(&s.shape, Shape::Text(t) if t.galley.text()==label && s.clip_rect.contains(t.visual_bounding_rect().center()))
+        })
+        };
+        frame(&mut app, &mut r, vec![]);
+        let toolbar = frame(&mut app, &mut r, vec![]);
+        assert!(visible(&toolbar, "\u{f0c5}   Kopieer"));
+        assert!(visible(&toolbar, "\u{f019}   PDF exporteren"));
+        assert_eq!(r.source.export_extension(), Some("pdf"));
+        let text = r.clipboard_text(false)?;
+        assert!(
+            text.contains("Visible text") && !text.contains("example.org"),
+            "{text}"
+        );
+        for m in &mut r.marks {
+            m.on = false;
+        }
+        assert!(r.clipboard_text(true)?.contains("test@example.org"));
+        app.after_export = Some(crate::Leave::New);
+        crate::click_label("\u{f019}   PDF exporteren", |events| {
+            frame(&mut app, &mut r, events)
+        });
+        let confirm = frame(&mut app, &mut r, vec![]);
+        assert!(visible(&confirm, "Controleer de export"));
+        crate::click_label("Terug", |events| frame(&mut app, &mut r, events));
+        assert!(app.after_export.is_none());
+        assert!(!ctx.data(|d| d.get_temp::<bool>(Id::new("confirm")).unwrap_or(false)));
+        let mut fallback = Review::analyze(
+            Source::WordText("test@example.org".into()),
+            &Settings::default(),
+            false,
+            |_, _| Ok(()),
+        )?;
+        frame(&mut app, &mut fallback, vec![]);
+        let toolbar = frame(&mut app, &mut fallback, vec![]);
+        assert!(visible(&toolbar, "\u{f0c5}   Kopieer"));
+        assert!(!visible(&toolbar, "\u{f019}   PDF exporteren"));
+        assert!(!visible(&toolbar, "\u{f019}   Exporteren"));
+        Ok(())
+    }
+
+    #[test]
     fn single_page_scan_reports_intermediate_progress() -> Result<()> {
         let steps = std::cell::RefCell::new(Vec::new());
         Review::analyze(sample(false)?, &Settings::default(), false, |i, n| {
@@ -2543,6 +2819,53 @@ mod tests {
         assert_eq!(steps.first(), Some(&0));
         assert_eq!(steps.last(), Some(&100));
         assert!(steps.is_sorted() && steps.iter().any(|i| (1..100).contains(i)));
+        Ok(())
+    }
+
+    #[test]
+    fn label_preview_matches_export_and_uses_blank_space() -> Result<()> {
+        let mut doc = PdfDocument::new();
+        let mut page = doc.new_page(mupdf::Size::A5)?;
+        let (f, _, _) = page.insert_font(&mut doc, &InsertFontOptions::new("Helvetica"))?;
+        page.insert_contents(&mut doc, format!("BT {f} 14 Tf 30 460 Td (Jan) Tj 0 -35 Td (test@example.org) Tj 0 -35 Td (ID: ABC remaining) Tj ET").as_bytes(), true)?;
+        let mut bytes = vec![];
+        doc.write_to(&mut bytes)?;
+        let mut review = Review::analyze(
+            Source::Pdf(Arc::new(bytes.clone())),
+            &Settings::default(),
+            false,
+            |_, _| Ok(()),
+        )?;
+        review.marks.clear();
+        for (term, kind) in [
+            ("Jan", "DATE_OF_BIRTH"),
+            ("test@example.org", "EMAIL_ADDRESS"),
+            ("ABC", "NATIONAL_ID"),
+        ] {
+            let hits = review.find_all(&search_pattern(term, false)?);
+            review.add_matches(hits, kind);
+        }
+        let (preview, _) = render_labels(&bytes, false, 0, &review.areas(0)?)?;
+        let temp = tempfile::tempdir()?;
+        let path = review.export(&temp.path().join("labels.pdf"), true, |_, _| Ok(()))?;
+        let output = std::fs::read(path)?;
+        let (export, _) = render(&output, 0)?;
+        assert!(preview.pixels == export.pixels);
+        let pdf = PdfDocument::from_bytes(&output)?;
+        let page = pdf.load_pdf_page(0)?;
+        let result = Page::extract(&page)?;
+        assert!(result.text.contains("remaining"));
+        let find = |s: &str| {
+            let i = result
+                .text
+                .find(s)
+                .unwrap_or_else(|| panic!("Missing {s} in {}", result.text));
+            result.boxes(i, i + s.len())[0]
+        };
+        let narrow = find("<DATE_OF_BIRTH_01>");
+        let wide = find("<EMAIL_ADDRESS_01>");
+        assert!((narrow.height() - wide.height()).abs() < 0.1 && narrow.height() > 10.);
+        assert!(find("<NATIONAL_ID_01>").right() <= find("remaining").left());
         Ok(())
     }
 
@@ -2611,28 +2934,30 @@ mod tests {
                 false,
                 |_, _| Ok(()),
             )?;
-            let out = dir.path().join(path.file_name().unwrap());
-            rev.export(&out, false, |_, _| Ok(()))?;
-            let pdf = PdfDocument::from_bytes(&std::fs::read(out)?)?;
-            assert_eq!(pdf.page_count()? as usize, rev.pages.len());
-            let mut leftover = 0;
-            for i in 0..pdf.page_count()? {
-                let text = Page::extract(&pdf.load_pdf_page(i)?)?.text;
-                leftover += rev
-                    .marks
-                    .iter()
-                    .filter(|m| {
-                        m.page == i as usize && m.value.len() > 4 && text.contains(&m.value)
-                    })
-                    .count();
+            for tags in [false, true] {
+                let out = dir.path().join(format!("{files}-{tags}.pdf"));
+                rev.export(&out, tags, |_, _| Ok(()))?;
+                let pdf = PdfDocument::from_bytes(&std::fs::read(out)?)?;
+                assert_eq!(pdf.page_count()? as usize, rev.pages.len());
+                let mut leftover = 0;
+                for i in 0..pdf.page_count()? {
+                    let text = Page::extract(&pdf.load_pdf_page(i)?)?.text;
+                    leftover += rev
+                        .marks
+                        .iter()
+                        .filter(|m| {
+                            m.page == i as usize && m.value.len() > 4 && text.contains(&m.value)
+                        })
+                        .count();
+                }
+                eprintln!(
+                    "{:?} labels={tags} pages={} detections={} remaining={leftover}",
+                    path.file_name(),
+                    rev.pages.len(),
+                    rev.marks.len()
+                );
+                assert_eq!(leftover, 0);
             }
-            eprintln!(
-                "{:?} pages={} detections={} remaining={leftover}",
-                path.file_name(),
-                rev.pages.len(),
-                rev.marks.len()
-            );
-            assert_eq!(leftover, 0);
         }
         assert!(files > 0);
         Ok(())

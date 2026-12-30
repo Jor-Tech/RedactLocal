@@ -12,13 +12,15 @@ NOTICE = re.compile(r"^(?:licen[cs]e|copying|unlicense|notices?)(?:[-._].*)?$", 
 FONT_FILES = ["Hack-Regular.txt", "OFL.txt", "UFL.txt", "emoji-icon-font-mit-license.txt"]
 # Fail on unknown terms. Exact package and expression changes also change the inventory.
 SIMPLE = {"0BSD", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-2-Clause",
-          "BSD-3-Clause", "BSL-1.0", "CC0-1.0", "ISC", "MIT", "Unicode-3.0",
+          "BSD-3-Clause", "BSL-1.0", "CC0-1.0", "ISC", "MIT", "MIT-0", "Unicode-3.0",
           "Unlicense", "Zlib"}
 
 
 def permitted(name, expression):
     if name in {"mupdf", "mupdf-sys"}:
         return expression == "AGPL-3.0"
+    if name == "encoding_rs":
+        return expression == "(Apache-2.0 OR MIT) AND BSD-3-Clause"
     if name == "epaint_default_fonts":
         return expression == "(MIT OR Apache-2.0) AND OFL-1.1 AND Ubuntu-font-1.0"
     if name == "r-efi" and expression == "MIT OR Apache-2.0 OR LGPL-2.1-or-later":
@@ -88,6 +90,9 @@ def generate():
     other = {"FreeType": [EXTRA / "FreeType.txt"],
              "Lato": [ROOT / "assets/LICENSE-Lato"],
              "Font Awesome": [ROOT / "assets/LICENSE-FontAwesome"]}
+    fonts = roots["oxml-layout"] / "fonts"
+    for family in ("Caladea", "Carlito", "Gelasio", "Liberation", "Noto", "Selawik"):
+        other["Word / " + family] = [fonts / ("LICENSE-" + family)]
     for folder in ("thirdparty", "resources/fonts"):
         for sub in sorted((mupdf / folder).iterdir()):
             if sub.is_dir() and files(sub):

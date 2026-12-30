@@ -227,6 +227,7 @@ struct App {
     typing: bool,
     text: String,
     file: Option<PathBuf>,
+    word_draft: Option<PathBuf>,
     rev: Option<Review>,
     clean: Option<changes::Checkpoint>,
     leave: Option<Leave>,
@@ -240,6 +241,7 @@ struct App {
     page: usize,
     zoom: f32,
     texture: Option<(usize, TextureHandle, Rect)>,
+    preview_labels: Option<Vec<(Rect, String)>>,
     tags: bool,
     hide: bool,
     query: String,
@@ -305,6 +307,7 @@ impl App {
                     if self.rev.is_some() {
                         self.clear();
                     }
+                    self.word_draft = None;
                     self.text = s;
                     self.typing = true
                 }
@@ -320,7 +323,9 @@ impl App {
     fn handle_drop(&mut self, ctx: &Context) {
         let supported = |path: &std::path::Path| {
             path.extension().is_some_and(|ext| {
-                ext.eq_ignore_ascii_case("pdf") || ext.eq_ignore_ascii_case("txt")
+                ["pdf", "txt", "docx"]
+                    .iter()
+                    .any(|kind| ext.eq_ignore_ascii_case(kind))
             })
         };
         let files = ctx.input_mut(|input| std::mem::take(&mut input.raw.dropped_files));
@@ -333,8 +338,8 @@ impl App {
                 self.open(path.clone());
             } else {
                 self.error = tr(
-                    "Sleep één lokaal PDF- of TXT-bestand naar het venster.",
-                    "Drop one local PDF or TXT file into the window.",
+                    "Sleep één lokaal PDF-, DOCX- of TXT-bestand naar het venster.",
+                    "Drop one local PDF, DOCX or TXT file into the window.",
                 )
                 .into();
             }
@@ -375,7 +380,10 @@ impl App {
             if valid {
                 tr("Laat los om te openen", "Drop to open")
             } else {
-                tr("Kies één PDF- of TXT-bestand", "Choose one PDF or TXT file")
+                tr(
+                    "Kies één PDF-, DOCX- of TXT-bestand",
+                    "Choose one PDF, DOCX or TXT file",
+                )
             },
             font(22.),
             INK,
@@ -384,8 +392,8 @@ impl App {
             card.center() + vec2(0., 39.),
             Align2::CENTER_CENTER,
             tr(
-                "PDF of TXT   ·   Lokale verwerking",
-                "PDF or TXT   ·   Processed locally",
+                "PDF, DOCX of TXT   ·   Lokale verwerking",
+                "PDF, DOCX or TXT   ·   Processed locally",
             ),
             FontId::proportional(15.),
             SUB,
@@ -394,7 +402,7 @@ impl App {
 
     fn pick(&mut self) {
         if let Some(path) = rfd::FileDialog::new()
-            .add_filter("Document", &["pdf", "txt"])
+            .add_filter("Document", &["pdf", "docx", "txt"])
             .pick_file()
         {
             self.open(path)
@@ -404,31 +412,51 @@ impl App {
         let mut cfg = self.cfg.clone();
         let ocr = self.ocr;
         let s = self.text.clone();
+        let word_draft = file.is_none() && self.word_draft.is_some();
         if self.replacement.is_some() {
             cfg.allowed.clear();
             cfg.custom.clear();
         }
         if self.rev.is_none() {
-            self.file = file.clone();
+            self.file = file.clone().or_else(|| self.word_draft.clone());
         }
+        let layout = file
+            .as_deref()
+            .and_then(|path| path.extension())
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("docx"));
         self.job = Some(Job::new(
-            tr("Gegevens zoeken", "Scanning document"),
+            if layout {
+                tr("Word-document scannen", "Scanning Word document")
+            } else {
+                tr("Gegevens zoeken", "Scanning document")
+            },
             move |f| {
                 let source = if let Some(path) = file {
-                    Source::Pdf(Arc::new(std::fs::read(path)?))
+                    if layout {
+                        f(1, 100)?;
+                        document::docx::open(&path)?
+                    } else {
+                        Source::Pdf(Arc::new(std::fs::read(path)?))
+                    }
                 } else {
                     ensure!(
                         !s.trim().is_empty(),
                         tr("Voer eerst tekst in.", "Enter some text first.")
                     );
-                    Source::Text(s)
+                    if word_draft {
+                        Source::WordText(s)
+                    } else {
+                        Source::Text(s)
+                    }
                 };
-                Ok(Done::Scan(Review::analyze(source, &cfg, ocr, f)?))
+                Ok(Done::Scan(Review::analyze(source, &cfg, ocr, |i, n| {
+                    if layout { f(n + 4 * i, 5 * n) } else { f(i, n) }
+                })?))
             },
         ));
     }
     fn read_region(&mut self, r: &Review, page: usize, area: Rect, drawing: Option<usize>) {
-        let Source::Pdf(data) = r.source.clone() else {
+        let Some(data) = r.source.page_bytes().cloned() else {
             return;
         };
         let models = self.cfg.handwriting;
@@ -458,7 +486,10 @@ impl App {
         ));
     }
     fn save(&mut self, review: &Review) {
-        let ext = if self.file.is_some() { "pdf" } else { "txt" };
+        let Some(ext) = review.source.export_extension() else {
+            self.after_export = None;
+            return;
+        };
         let name = self
             .file
             .as_ref()
@@ -471,7 +502,14 @@ impl App {
         if let Some(parent) = self.file.as_ref().and_then(|p| p.parent()) {
             dialog = dialog.set_directory(parent)
         }
-        if let Some(path) = dialog.save_file() {
+        if let Some(mut path) = dialog.save_file() {
+            if matches!(review.source, Source::Word(_))
+                && !path
+                    .extension()
+                    .is_some_and(|x| x.eq_ignore_ascii_case(ext))
+            {
+                path.set_extension(ext);
+            }
             let copy = Review {
                 source: review.source.clone(),
                 pages: review.pages.clone(),
@@ -488,12 +526,16 @@ impl App {
     }
     fn paste_editor(&mut self, ui: &mut Ui) {
         let mut clear = false;
+        let mut paste = false;
         ui.horizontal(|ui| {
             ui.label(title(tr("Tekst invoeren", "Enter text"), 18., INK));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 clear = ui
                     .add_enabled(!self.text.is_empty(), Button::new(tr("Wissen", "Clear")))
                     .on_hover_text(tr("Maak het tekstveld leeg", "Clear the text field"))
+                    .clicked();
+                paste = ui
+                    .button(tr("Plakken van klembord", "Paste from clipboard"))
                     .clicked();
             });
         });
@@ -516,6 +558,12 @@ impl App {
                         .desired_width(f32::INFINITY)
                         .margin(12),
                 );
+                response.context_menu(|ui| {
+                    if ui.button(tr("Plakken", "Paste")).clicked() {
+                        paste = true;
+                        ui.close();
+                    }
+                });
                 if response.enabled() && ui.memory(|m| m.focused().is_none()) {
                     response.request_focus();
                 }
@@ -537,6 +585,11 @@ impl App {
             });
         });
 
+        if paste {
+            // Use the same native clipboard and TextEdit selection/undo as Ctrl+V.
+            editor.inner.request_focus();
+            ui.ctx().send_viewport_cmd(ViewportCommand::RequestPaste);
+        }
         if clear || back {
             self.text.clear();
             // The editor keeps its own undo buffer and scroll position.
@@ -546,6 +599,8 @@ impl App {
             if back {
                 editor.inner.surrender_focus();
                 self.typing = false;
+                self.word_draft = None;
+                self.file = None;
             } else {
                 editor.inner.request_focus();
             }
@@ -577,13 +632,13 @@ impl App {
             )
         } else if self.ocr {
             tr(
-                "Tesseract leest Nederlands en Engels op alle PDF-pagina’s, ook die met een tekstlaag.",
-                "Tesseract reads Dutch and English on all PDF pages, including those with a text layer.",
+                "Tesseract leest Nederlands en Engels op alle PDF- en Word-pagina’s, ook die met een tekstlaag.",
+                "Tesseract reads Dutch and English on all PDF and Word pages, including those with a text layer.",
             )
         } else {
             tr(
-                "Tesseract leest Nederlands en Engels op PDF-pagina’s zonder tekstlaag.",
-                "Tesseract reads Dutch and English on PDF pages without a text layer.",
+                "Tesseract leest Nederlands en Engels op PDF- en Word-pagina’s zonder tekstlaag.",
+                "Tesseract reads Dutch and English on PDF and Word pages without a text layer.",
             )
         }
     }
@@ -686,8 +741,8 @@ impl App {
                                 INK,
                             ));
                             ui.label(muted(tr(
-                                "PDF  of  TXT     •     Ook gescande pagina’s",
-                                "PDF  or  TXT     •     Scanned pages supported",
+                                "PDF, Word (.docx) of TXT     •     OCR voor PDF en Word",
+                                "PDF, Word (.docx) or TXT     •     OCR for PDF and Word",
                             )));
                             ui.add_space(12.);
                             ui.horizontal(|ui| {
@@ -1041,8 +1096,8 @@ impl App {
                     }
                     Ok(Done::Installed(engine)) => {
                         match engine {
-                            // Noncommercial models need a separate, explicit opt-in.
-                            ai::Engine::Piiranha | ai::Engine::WikiNeural => {}
+                            ai::Engine::Piiranha => self.cfg.ai = true,
+                            ai::Engine::WikiNeural => self.cfg.wiki = true,
                             ai::Engine::TrOcr => self.cfg.handwriting.trocr = true,
                             ai::Engine::Paddle | ai::Engine::Small => {
                                 self.cfg.handwriting.paddle = true
@@ -1474,7 +1529,10 @@ fn language_switch_preserves_review() -> Result<()> {
     if App::tesseract_available() {
         assert!(app.printed_description().contains("zonder tekstlaag"));
         click(&mut app, "Ook gebruiken op pagina’s met een tekstlaag");
-        assert!(app.printed_description().contains("alle PDF-pagina’s"));
+        assert!(
+            app.printed_description()
+                .contains("alle PDF- en Word-pagina’s")
+        );
     }
     click(&mut app, "Updates");
     assert!(app.settings_tab == SettingsTab::Updates);
@@ -1487,7 +1545,7 @@ fn language_switch_preserves_review() -> Result<()> {
     assert!(app.settings_tab == SettingsTab::Models);
     assert_eq!(ai::Engine::Paddle.name(), "PP-OCRv6 · Handwriting reader");
     if App::tesseract_available() {
-        assert!(app.printed_description().contains("all PDF pages"));
+        assert!(app.printed_description().contains("all PDF and Word pages"));
         click(&mut app, "Also use on pages with a text layer");
         assert!(app.printed_description().contains("without a text layer"));
     }
@@ -1506,4 +1564,50 @@ fn language_switch_preserves_review() -> Result<()> {
     assert!(!app.settings && app.job.is_none());
     assert!(!app.rev.as_ref().unwrap().marks[0].on);
     Ok(())
+}
+
+#[test]
+fn editor_requests_native_paste_from_button_and_context_menu() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut app = App::default();
+    let mut requests = 0;
+    let mut frame = |events| {
+        let output = ctx.run(
+            RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(780., 560.))),
+                events,
+                ..Default::default()
+            },
+            |ctx| {
+                CentralPanel::default().show(ctx, |ui| app.paste_editor(ui));
+            },
+        );
+        if output.viewport_output[&ViewportId::ROOT]
+            .commands
+            .contains(&ViewportCommand::RequestPaste)
+        {
+            assert!(ctx.memory(|m| m.has_focus(Id::new("paste-text"))));
+            requests += 1;
+        }
+        output.shapes
+    };
+    click_label("Plakken van klembord", &mut frame);
+    frame(vec![Event::Paste("Zoë".into())]);
+    let pos = pos2(150., 72.);
+    for pressed in [true, false] {
+        frame(vec![
+            Event::PointerMoved(pos),
+            Event::PointerButton {
+                pos,
+                pressed,
+                button: PointerButton::Secondary,
+                modifiers: Default::default(),
+            },
+        ]);
+    }
+    click_label("Plakken", &mut frame);
+    frame(vec![Event::Paste(" en Jan".into())]);
+    assert_eq!(requests, 2);
+    assert_eq!(app.text, "Zoë en Jan");
 }

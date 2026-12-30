@@ -2,7 +2,11 @@
 
 ## Unreleased
 
-- Try detection and export with Dutch and English sample PDFs linked from the README.
+- Review Word documents (.docx) locally with page layout, tables, pictures and OCR. Export a PDF that preserves the visible layout, or copy the redacted text from the toolbar. No office suite is required.
+- Use **Paste from clipboard** or right-click in the text editor and choose **Paste**.
+- PDF labels now share a standard size and use available space. Preview and export use the same label placement.
+- Choose **Download and enable** for Piiranha or WikiNeural to activate the model after verification. Both remain limited to noncommercial use.
+- Try detection and export with a Dutch Word form and Dutch and English sample PDFs linked from the README.
 
 ## v0.1.2
 

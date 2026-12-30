@@ -71,12 +71,12 @@ install_packages() {
     fi
 }
 
-# Locked dependencies currently require at least Rust 1.89.
+# Locked dependencies currently require at least Rust 1.93.
 rust_ready() {
     local version
     command -v cargo >/dev/null && version=$(rustc --version 2>/dev/null) || return 1
     version=${version#rustc }
-    [[ $(printf '%s\n' 1.89.0 "${version%% *}" | sort -V | head -n 1) == 1.89.0 ]]
+    [[ $(printf '%s\n' 1.93.0 "${version%% *}" | sort -V | head -n 1) == 1.93.0 ]]
 }
 
 cargo_bin=${CARGO_HOME:-"$HOME/.cargo"}/bin
@@ -99,7 +99,7 @@ if $setup; then
         export RUSTUP_TOOLCHAIN=stable
     fi
 fi
-rust_ready || die "Rust 1.89 or newer and Cargo are required."
+rust_ready || die "Rust 1.93 or newer and Cargo are required."
 
 echo 'Building RedactLocal…'
 export CARGO_TARGET_DIR="$root/target"

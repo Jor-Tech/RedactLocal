@@ -17,6 +17,7 @@ __pycache__/
 
 # Keep documents, scans and evaluation data outside version control.
 *.[pP][dD][fF]
+*.[dD][oO][cC][xX]
 *.tif
 *.tiff
 *.[pP][nN][gG]
@@ -28,6 +29,7 @@ __pycache__/
 !/docs/demo.png
 !/docs/pdf.png
 # Only these fictional examples are intended for distribution.
+!/tests/docs/RedactLocal-testformulier.docx
 !/tests/pdfs/account-nl.pdf
 !/tests/pdfs/account-us.pdf
 !/tests/pdfs/contract-nl.pdf

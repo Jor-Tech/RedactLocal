@@ -188,7 +188,7 @@ impl Search {
             let hits = review.find_all(pattern);
             self.current = self.current.min(hits.len().saturating_sub(1));
             self.reveal &= !hits.is_empty();
-            if matches!(review.source, Source::Text(_)) {
+            if !review.source.is_paged() {
                 // Regex offsets are bytes, egui rows count Unicode characters.
                 // Convert in one pass per search, independently of line wrapping.
                 let s = &review.pages[0].text;
@@ -267,7 +267,7 @@ impl App {
                 }
             });
         });
-        self.navigate_search(ui, step, matches!(r.source, Source::Pdf(_)));
+        self.navigate_search(ui, step, r.source.is_paged());
         if self.search.pattern.is_none() {
             return;
         }
@@ -513,7 +513,7 @@ impl App {
         let m = &r.marks[index];
         self.selected = Some(index);
         self.page = m.page;
-        if matches!(r.source, Source::Pdf(_)) {
+        if r.source.is_paged() {
             self.pdf_tool = PdfTool::for_mark(m);
         }
         if !self.matches(m) {
@@ -605,7 +605,7 @@ impl App {
                 category(m.hit.kind)
             };
             let mut description = kind.to_owned();
-            if matches!(r.source, Source::Pdf(_)) {
+            if r.source.is_paged() {
                 description.push_str(&format!("   ·   p. {}", m.page + 1));
             }
             if !self.hide && !m.value.is_empty() {
@@ -683,7 +683,7 @@ impl App {
             ui.label(title(mark.origin.heading(adding), 18., INK));
         });
         let detail = mark.origin.description();
-        ui.label(muted(if matches!(review.source, Source::Pdf(_)) {
+        ui.label(muted(if review.source.is_paged() {
             format!("p. {} · {detail}", mark.page + 1)
         } else {
             detail
@@ -1142,21 +1142,37 @@ impl App {
             }
             _ => (tr("\u{f0c5}   Kopieer", "\u{f0c5}   Copy"), WHITE, INK),
         };
+        let word = matches!(r.source, Source::Word(_));
+        let can_copy = !word || r.has_word_text();
         let response = ui
-            .add_sized(
-                [122., 35.],
+            .add_enabled(can_copy,
                 Button::new(title(label, 14., ink))
+                    .min_size(vec2(122., 35.))
                     .fill(fill)
                     .corner_radius(8)
                     .stroke(Stroke::new(1., if fill == WHITE { LINE } else { TEAL })),
             )
             .on_hover_cursor(CursorIcon::PointingHand)
-            .on_hover_text(tr(
+            .on_disabled_hover_text(tr(
+                "Dit Word-document bevat geen selecteerbare tekst.",
+                "This Word document has no selectable text.",
+            ))
+            .on_hover_text(if word { tr(
+                "Kopieer de afgeschermde tekst van alle pagina’s, zonder afbeeldingen of OCR-tekst.",
+                "Copy redacted text from all pages, excluding images and OCR transcriptions.",
+            ) } else { tr(
                 "Kopieer de geanonimiseerde tekst",
                 "Copy the redacted text",
-            ));
+            ) });
         if response.clicked() {
-            let text = r.masked(self.tags);
+            let text = match r.clipboard_text(self.tags) {
+                Ok(text) => text,
+                Err(error) => {
+                    self.copy_notice = None;
+                    self.error = error.to_string();
+                    return;
+                }
+            };
             // On X11 the clipboard owner must stay alive after the click.
             if self.clipboard.is_none() {
                 self.clipboard = arboard::Clipboard::new().ok();
@@ -1190,7 +1206,8 @@ impl App {
 
     pub fn workspace(&mut self, ctx: &Context, r: &mut Review, blocked: bool) -> bool {
         let mut keep = true;
-        let pdf = matches!(r.source, Source::Pdf(_));
+        let pdf = r.source.is_paged();
+        let word = matches!(r.source, Source::Word(_));
         let active = r.marks.iter().filter(|m| m.on).count();
         let name = self
             .file
@@ -1246,14 +1263,29 @@ impl App {
                     }
                     ui.add_space(5.);
                     ui.add_sized(
-                        [ui.available_width() - if pdf { 510. } else { 555. }, 32.],
+                        [
+                            ui.available_width()
+                                - if word {
+                                    600.
+                                } else if pdf {
+                                    510.
+                                } else {
+                                    555.
+                                },
+                            32.,
+                        ],
                         Label::new(title(name, 16., INK)).truncate(),
                     );
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if button(ui, tr("\u{f019}   Exporteren", "\u{f019}   Export"), true)
-                            .clicked()
-                        {
-                            self.request_export(ctx, r);
+                        if r.source.export_extension().is_some() {
+                            let caption = if word {
+                                tr("\u{f019}   PDF exporteren", "\u{f019}   Export PDF")
+                            } else {
+                                tr("\u{f019}   Exporteren", "\u{f019}   Export")
+                            };
+                            if button(ui, caption, true).clicked() {
+                                self.request_export(ctx, r);
+                            }
                         }
                         let old_tags = self.tags;
                         ComboBox::from_id_salt("output")
@@ -1275,7 +1307,7 @@ impl App {
                                     tr("Vervanglabels", "Labels"),
                                 );
                             });
-                        if !pdf {
+                        if !pdf || word {
                             if old_tags != self.tags {
                                 self.copy_notice = None;
                             }
@@ -1550,7 +1582,9 @@ impl App {
                         });
                     } else {
                         ui.label(title(
-                            if self.hide {
+                            if self.hide && matches!(r.source, Source::WordText(_)) {
+                                tr("Kopieervoorbeeld", "Copy preview")
+                            } else if self.hide {
                                 tr("Exportvoorbeeld", "Export preview")
                             } else {
                                 tr("Tekst controleren", "Review text")
@@ -1564,6 +1598,22 @@ impl App {
                         }
                     }
                 });
+                if word {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(muted(tr(
+                            "Word · Export als PDF met behoud van opmaak. Controleer alle pagina’s.",
+                            "Word · PDF export preserves the layout. Check every page.",
+                        )));
+                        if ui.add_enabled(!editing && r.has_word_text(), Link::new(tr("Alleen tekst bewerken", "Edit text only"))).clicked() {
+                            self.leave = Some(Leave::EditWord);
+                        }
+                    });
+                } else if matches!(r.source, Source::WordText(_)) {
+                    ui.label(muted(tr(
+                        "Word · Alleen tekst. Kopieer de afgeschermde tekst of open het origineel opnieuw voor PDF-export.",
+                        "Word · Text only. Copy the redacted text or reopen the original for PDF export.",
+                    )));
+                }
                 if let Some(warning) = &r.pages[self.page].warning {
                     ui.colored_label(Color32::DARK_RED, warning.message());
                 }
@@ -1590,37 +1640,64 @@ impl App {
             .data(|d| d.get_temp::<bool>(Id::new("confirm")))
             .unwrap_or(false)
         {
-            Modal::new(Id::new("confirm-export")).show(ctx, |ui| {
-                ui.set_width(400.);
-                ui.label(title(tr("Controleer de export", "Review export"), 20., INK));
-                if active == 0 {
-                    ui.label(tr(
-                        "Er zijn geen markeringen actief. De kopie bevat alle oorspronkelijke gegevens.",
-                        "No active highlights. The copy will contain all original information.",
-                    ));
-                }
-                if issues > 0 {
-                    ui.label(format!(
-                        "{} — {}",
-                        tr("Pagina’s met een waarschuwing die mogelijk onbewerkte tekst bevatten", "Pages with warnings that may contain unredacted text"),
-                        r.pages.iter().enumerate().filter(|(_, p)| p.warning.is_some()).map(|(i, _)| (i + 1).to_string()).collect::<Vec<_>>().join(", ")
-                    ));
-                }
-                ui.horizontal(|ui| {
-                    let cancel = button(ui, tr("Terug", "Back"), false).clicked();
-                    let export = button(ui, tr("Toch opslaan", "Save anyway"), true).clicked();
-                    if cancel || export {
-                        ctx.data_mut(|d| d.remove::<bool>(Id::new("confirm")));
-                    }
-                    if cancel {self.after_export=None;}
-                    if export {
-                        self.save(r)
-                    }
-                });
-            });
+            self.export_dialog(ctx, r, active, issues);
         }
         keep
     }
+    fn export_dialog(&mut self, ctx: &Context, r: &Review, active: usize, issues: usize) {
+        let dialog =
+            Modal::new(Id::new("confirm-export"))
+                .frame(card())
+                .show(ctx, |ui| {
+                    ui.set_width(400.);
+                    ui.label(title(tr("Controleer de export", "Review export"), 20., INK));
+                    if active == 0 {
+                        ui.colored_label(REVIEW_TEXT, tr(
+                    "Er zijn geen markeringen actief. De kopie bevat niet-afgeschermde gegevens.",
+                    "No active highlights. The copy will contain unredacted information.",
+                ));
+                    }
+                    if issues > 0 {
+                        let list = r
+                            .pages
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, p)| p.warning.is_some())
+                            .map(|(i, _)| (i + 1).to_string())
+                            .collect::<Vec<_>>()
+                            .join(", ");
+                        ScrollArea::vertical()
+                            .id_salt("export-warnings")
+                            .max_height(66.)
+                            .show(ui, |ui| {
+                                ui.colored_label(REVIEW_TEXT, format!("{} — {list}", tr(
+                        "Controleer deze pagina’s op niet-afgeschermde gegevens",
+                        "Check these pages for unredacted information")));
+                            });
+                    }
+                    ui.add_space(6.);
+                    ui.horizontal(|ui| {
+                        let cancel = button(ui, tr("Terug", "Back"), false).clicked();
+                        let save = ui
+                            .with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                button(ui, tr("Toch opslaan", "Save anyway"), true).clicked()
+                            })
+                            .inner;
+                        (cancel, save)
+                    })
+                    .inner
+                });
+        let (cancel, save) = dialog.inner;
+        if cancel || save || dialog.should_close() {
+            ctx.data_mut(|d| d.remove::<bool>(Id::new("confirm")));
+            if save {
+                self.save(r);
+            } else {
+                self.after_export = None;
+            }
+        }
+    }
+
     fn matches(&self, m: &Mark) -> bool {
         self.origin_filter.matches(m)
             && (self.filter.is_empty() || self.filter == m.hit.kind)
@@ -1935,16 +2012,38 @@ impl App {
     }
 
     fn canvas(&mut self, ui: &mut Ui, r: &mut Review) {
-        let Source::Pdf(bytes) = &r.source else {
+        let Some(bytes) = r.source.page_bytes() else {
             return;
+        };
+        let labels = if self.hide && self.tags {
+            match r.areas(self.page) {
+                Ok(areas) => Some(areas),
+                Err(e) => {
+                    ui.label(e.to_string());
+                    return;
+                }
+            }
+        } else {
+            None
         };
         if self
             .texture
             .as_ref()
             .is_none_or(|(i, _, _)| *i != self.page)
+            || labels != self.preview_labels
         {
-            match document::render(bytes, self.page) {
+            let rendered = match &labels {
+                Some(areas) => document::render_labels(
+                    bytes,
+                    matches!(r.source, Source::Word(_)),
+                    self.page,
+                    areas,
+                ),
+                None => document::render(bytes, self.page),
+            };
+            match rendered {
                 Ok((im, b)) => {
+                    self.preview_labels = labels;
                     self.texture = Some((
                         self.page,
                         ui.ctx().load_texture("page", im, TextureOptions::LINEAR),
@@ -2031,22 +2130,8 @@ impl App {
                                 color(m.hit.kind)
                             };
                             if self.hide {
-                                paint.rect_filled(
-                                    a,
-                                    0.,
-                                    if self.tags { WHITE } else { Color32::BLACK },
-                                );
-                                if self.tags {
-                                    paint.text(
-                                        a.center(),
-                                        Align2::CENTER_CENTER,
-                                        &m.label,
-                                        FontId::proportional(
-                                            (a.width() / m.label.len() as f32 * 1.35)
-                                                .min(a.height() * 0.72),
-                                        ),
-                                        INK,
-                                    );
+                                if !self.tags {
+                                    paint.rect_filled(a, 0., Color32::BLACK);
                                 }
                             } else {
                                 paint.rect(

@@ -6,6 +6,7 @@ pub(super) enum Leave {
     New,
     Open(PathBuf),
     Rescan,
+    EditWord,
     Close,
 }
 
@@ -42,8 +43,14 @@ impl App {
         if self.rev.as_ref().is_some_and(|r| self.changed(r)) {
             self.leave = Some(Leave::Rescan);
         } else {
-            self.scan(self.file.clone())
+            self.rescan_now()
         }
+    }
+
+    fn rescan_now(&mut self) {
+        // Word text may have been edited after import. Keep those changes on rescan.
+        let path = self.file.clone().filter(|_| self.word_draft.is_none());
+        self.scan(path);
     }
 
     pub(super) fn guard_close(&mut self, ctx: &Context) {
@@ -62,7 +69,17 @@ impl App {
         match leave {
             Leave::New => self.clear(),
             Leave::Open(path) => self.open_now(path),
-            Leave::Rescan => self.scan(self.file.clone()),
+            Leave::Rescan => self.rescan_now(),
+            Leave::EditWord => {
+                if let Some(review) = self.rev.as_ref() {
+                    let text = review.word_original_text();
+                    self.rev = None;
+                    self.clean = None;
+                    self.word_draft = self.file.clone();
+                    self.text = text;
+                    self.typing = true;
+                }
+            }
             Leave::Close => {
                 self.closing = true;
                 ctx.send_viewport_cmd(ViewportCommand::Close);
@@ -90,20 +107,31 @@ impl App {
             .edit
             .as_ref()
             .is_some_and(|edit| self.rev.as_ref().is_some_and(|r| edit.modified(r)));
+        let editing_word = matches!(next, Leave::EditWord);
+        let copy_only = self
+            .rev
+            .as_ref()
+            .is_some_and(|r| r.source.export_extension().is_none());
         let dialog=Modal::new(Id::new("discard-work")).frame(card()).show(ctx,|ui|{
             ui.set_width(490.);
             ui.horizontal(|ui|{
                 ui.label(title("\u{f071}",19.,Color32::from_rgb(180,92,18)));
-                ui.label(title(tr("Niet-opgeslagen wijzigingen","Unsaved changes"),21.,INK));
+                ui.label(title(if editing_word {
+                    tr("Overschakelen naar tekst?", "Switch to text only?")
+                } else { tr("Niet-opgeslagen wijzigingen","Unsaved changes") },21.,INK));
             });
             ui.add_space(6.);
             ui.label(match next {
+                Leave::EditWord=>tr("Je gaat verder met de oorspronkelijke tekst zonder opmaak, afbeeldingen of markeringen. Na het scannen kun je de afgeschermde tekst alleen kopiëren.", "Continue with the original text without layout, images or highlights. After rescanning, you can only copy the redacted text."),
+                Leave::Rescan if copy_only=>tr("Opnieuw scannen vervangt je markeringen en correcties.", "Rescanning replaces your highlights and corrections."),
                 Leave::Rescan=>tr("Opnieuw scannen vervangt je markeringen en correcties. Wil je eerst de huidige versie exporteren?","Rescanning replaces your highlights and corrections. Export the current version first?"),
                 Leave::Close=>tr("Als je RedactLocal afsluit, gaan je laatste wijzigingen verloren.","Closing RedactLocal will discard your latest changes."),
                 Leave::Open(_)=>tr("Als je een ander document opent, gaan je laatste wijzigingen verloren.","Opening another document will discard your latest changes."),
                 Leave::New=>tr("Als je teruggaat naar het startscherm, gaan je laatste wijzigingen verloren.","Returning to the home screen will discard your latest changes."),
             });
-            ui.label(muted(if draft {
+            ui.label(muted(if copy_only {
+                tr("Ga terug om de afgeschermde tekst te kopiëren.", "Go back to copy the redacted text.")
+            } else if draft {
                 tr("Rond de open bewerking eerst af om deze mee te nemen in de export.","Finish the current edit before exporting to include it in the copy.")
             } else {
                 tr("Een export bewaart een afgeschermde kopie. Je kunt de markeringen daarin niet meer bewerken.","Export saves a redacted copy. Its highlights can no longer be edited.")
@@ -111,8 +139,10 @@ impl App {
             ui.add_space(10.);
             ui.horizontal_wrapped(|ui|{
                 let cancel=button(ui,if draft {tr("Verder bewerken","Continue editing")} else {tr("Annuleren","Cancel")},false).clicked();
-                let discard=destructive_button(ui,tr("Wijzigingen verwerpen","Discard changes")).clicked();
-                let export=!draft && button(ui,tr("Eerst exporteren","Export first"),true).clicked();
+                let discard=destructive_button(ui,if editing_word {
+                    tr("Naar teksteditor", "Switch to text editor")
+                } else {tr("Wijzigingen verwerpen","Discard changes")}).clicked();
+                let export=!copy_only && !draft && button(ui,tr("Eerst exporteren","Export first"),true).clicked();
                 (cancel,discard,export)
             }).inner
         });
@@ -139,6 +169,7 @@ impl App {
 
     pub(super) fn scanned(&mut self, r: Review) {
         let replacing = self.replacement.take();
+        let fallback = replacing.is_some() || self.word_draft.is_none();
         let file = replacing.clone().or_else(|| self.file.clone());
         let tags = if self.rev.is_some() && replacing.is_none() {
             self.tags
@@ -152,7 +183,17 @@ impl App {
             self.cfg = settings;
         }
         self.file = file;
-        if self.file.is_none() {
+        if let Source::WordText(content) = &r.source {
+            if fallback {
+                self.error = tr(
+                    "De Word-opmaak kon niet worden geladen. Alleen de uitgelezen tekst is gescand. Afbeeldingen ontbreken. Je kunt de afgeschermde tekst kopiëren.",
+                    "Could not load the Word layout. Only the extracted text was scanned. Images are omitted. You can copy the redacted text."
+                ).into();
+            }
+            self.word_draft = self.file.clone();
+            self.text = content.clone();
+            self.typing = true;
+        } else if self.file.is_none() {
             self.text = text;
             self.typing = true;
         }

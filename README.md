@@ -2,7 +2,7 @@
 
 [Downloads](https://github.com/Jor-Tech/RedactLocal/releases) · [Sample PDFs](#try-a-sample-pdf) · [What's new](CHANGELOG.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [AGPL-3.0](LICENSE)
 
-RedactLocal is a Rust desktop app that finds personally identifiable information (PII) in PDFs, scanned pages and plain text. Review the suggested highlights, correct them and export a copy with black boxes or numbered labels. The app processes documents locally and supports Dutch and English in the same document. Downloading optional models and manually checking for updates require internet access.
+RedactLocal is a Rust desktop app that finds personally identifiable information (PII) in PDFs, scanned pages, Word documents (.docx) and plain text. Review the suggested highlights, correct them and export a copy with black boxes or numbered labels. The app processes documents locally and supports Dutch and English in the same document. Downloading optional models and manually checking for updates require internet access.
 
 ![RedactLocal showing eight highlights in a fictional appointment letter, with review controls in the sidebar](docs/pdf.png)
 
@@ -85,7 +85,7 @@ If you removed the checkout, run `"${XDG_DATA_HOME:-$HOME/.local/share}/redactlo
 
 ### Run from source on Linux
 
-For development, install a recent stable Rust toolchain (tested with Rust 1.93.1) and run the following commands from the repository root. The file picker uses your desktop session’s portal.
+For development, install Rust 1.93 or later (tested with Rust 1.93.1) and run the following commands from the repository root. The file picker uses your desktop session’s portal.
 
 ```sh
 sudo apt install build-essential pkg-config clang libclang-dev libxkbcommon-dev libwayland-dev libgl1-mesa-dev curl xdg-utils tesseract-ocr tesseract-ocr-nld tesseract-ocr-eng wdutch wbritish
@@ -99,10 +99,26 @@ Try `./start.sh --demo` with fictional data, or pass a file path to open a docum
 
 ### Open a file or paste text
 
-- Click **Choose file**, press **Ctrl+O** or drag a single local PDF or UTF-8 TXT file onto the window. Release it when **Drop to open** appears. PDFs scan automatically. TXT files open in the text editor.
+- Click **Choose file**, press **Ctrl+O** or drag a single local PDF, DOCX or UTF-8 TXT file onto the window. Release it when **Drop to open** appears. PDFs and Word documents scan automatically. TXT files open in the text editor.
 - On Linux, drag and drop uses X11 or XWayland. In a Wayland session without XWayland, use **Choose file**.
-- Choose **Paste text** to enter text directly. The field grows with the text and scrolls for longer passages. Click **Scan text** or press **Ctrl+Enter** to scan.
+- Choose **Paste text** and click **Paste from clipboard**, right-click inside the editor and choose **Paste**, or use Ctrl+V (Cmd+V on macOS). The field grows with the text and scrolls for longer passages. Click **Scan text** or press **Ctrl+Enter** to scan.
 - **Clear** empties the editor for another paste. **Back** discards the text and returns to the start screen. Both leave the clipboard and source files untouched.
+
+### Review a Word document
+
+Try the [Dutch sample form](tests/docs/RedactLocal-testformulier.docx) with fictional contact details. Check that both occurrences of `zoe.vandijk@example.org` are highlighted, including the one split across two text styles in the table. Use **Preview** to check the redactions and the layout before exporting.
+
+Open a **.docx** file to review its pages, tables and pictures. RedactLocal uses [rdocx](https://github.com/tensorbee/rdocx) locally with embedded and bundled fonts. No office suite or online conversion service is required. Layout, page breaks and reading order can differ from Word. Check every page against the original. If the renderer cannot load the layout and readable text is available, the app opens a text-only review instead.
+
+Use the same selection, drawing, search and handwriting tools as for PDFs. Pages without selectable text use OCR automatically. Enable Tesseract on pages with a text layer to scan images on mixed pages.
+
+**Export PDF** saves the reviewed pages as an image-only PDF. This is the only file export for Word documents. It preserves the layout shown in the preview, including pictures and tables. RedactLocal applies black boxes or replacement labels directly to the page pixels. Text in the resulting PDF is no longer selectable or searchable.
+
+**Copy** puts the redacted text from all pages on the clipboard, using the active highlights and selected output style. It omits images, OCR transcriptions and formatting. If the document has no selectable text, **Copy** is disabled.
+
+**Edit text only** opens the original text without the page layout or highlights. Rescan after editing. In text-only review you can copy the redacted text. Reopen the original Word file to export a PDF.
+
+Open unencrypted DOCX files up to 128 MB with up to 32 MB of selected XML. The layout renderer limits uncompressed data to 128 MB per part and 256 MB total. Save older .doc files as .docx first.
 
 ### Try a sample PDF
 
@@ -141,7 +157,7 @@ After changes, **New**, opening another file, **Rescan** and closing the window 
 
 Type in **Find or add text** in the right sidebar. Choose a **Category** for new highlights and optionally enable **Whole words only**. The live count includes existing highlights and matches outside the current category filter.
 
-In pasted text, TXT files and PDFs, matches appear in yellow. The current match has an orange outline and scrolls into view. These temporary colors disappear in **Preview** and never affect the copied or exported text.
+In pasted text, TXT files, Word documents and PDFs, matches appear in yellow. The current match has an orange outline and scrolls into view. These temporary colors disappear in **Preview** and never affect the copied or exported text.
 
 - Use the sidebar arrows to move between matches throughout the document. With the search field focused, use **↑** or **Shift+Enter** to go back and **↓** or **Enter** to go forward.
 - **+ This** highlights the orange match and jumps to the next unmarked match, wrapping around to the start of the document if needed. The search term, category and whole-word setting stay in place. Once all matches are covered, the last addition stays selected and the button reads **Highlighted**. The arrows still let you review every match.
@@ -152,7 +168,7 @@ Search ignores case, extra spaces and line breaks. By default it also finds text
 
 ### Select and edit pasted text
 
-After **Paste text → Scan text**, drag across a passage in **Review text**. Choose a **Category** in the sidebar and click **Add**. This works for TXT files too. To mark repeated text, enable **All occurrences** and optionally **Whole words only**.
+After **Paste text → Scan text**, drag across a passage in **Review text**. Choose a **Category** in the sidebar and click **Add**. This also works for TXT files and Word documents in text-only review. To mark repeated text, enable **All occurrences** and optionally **Whole words only**.
 
 Click any active highlight in the text to edit it. Drag across the desired passage in the main view or sidebar, or use the **Start** and **End** arrows. You can extend a selection across lines up to the next active highlight. The preview updates as you adjust it. Choose **Apply** to save or **Cancel** to discard your changes. To edit the original document instead, use **Edit text**.
 
@@ -210,9 +226,11 @@ Handwriting recognition can misread or invent words and digits. Check names and 
 
 Choose **Black boxes** or **Labels**, check **Preview** and click **Export**. RedactLocal writes to a temporary file and saves the copy when the operation finishes. Choose a new name if the destination already exists.
 
-For pasted text and TXT files, **Copy** puts the redacted text on the clipboard using the selected output style. A green check and **Copied!** confirm a successful write. On native Wayland without XWayland, **Copy sent** means the app submitted the request but could not verify the write.
+PDF replacement labels use a standard 10-point size and extend into blank space when available. They shrink only when space is limited. The label preview uses the same PDF drawing operations as export.
 
-**Check the exported document before sharing it.** The preview is an approximation. MuPDF removes content inside the marked areas. On OCR pages, matching part of a word can remove the whole word. Attachments, metadata, form fields and other hidden information are not systematically removed.
+For pasted text, TXT files and Word documents, **Copy** puts the redacted text on the clipboard using the selected output style. A green check and **Copied!** confirm a successful write. On native Wayland without XWayland, **Copy sent** means the app submitted the request but could not verify the write.
+
+**Check the exported document before sharing it.** PDF previews can differ between viewers. MuPDF removes content inside the marked areas. On OCR pages, matching part of a word can remove the whole word. For PDF inputs, attachments, metadata, form fields and other hidden information are not systematically removed.
 
 ![English text review with fictional contact details and numbered labels selected for export](docs/demo.png)
 
@@ -240,7 +258,7 @@ The two PII detection models take effect on the next scan. With both off, Redact
 - [Piiranha](https://huggingface.co/iiiorg/piiranha-v1-detect-personal-information) detects additional personal information, including names and parts of addresses. Its model card lists [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/).
 - [Babelscape’s WikiNeural](https://huggingface.co/Babelscape/wikineural-multilingual-ner) detects people and organizations. The app downloads [jdp8’s quantized ONNX version](https://huggingface.co/jdp8/wikineural-multilingual-ner) separately. The original model card lists [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 
-**Use Piiranha and WikiNeural only for noncommercial purposes under their respective terms.** Downloading either one leaves it disabled. Enable it explicitly after checking the terms. Your saved choices persist across restarts. The app works without either model.
+**Use Piiranha and WikiNeural only for noncommercial purposes under their respective terms.** Review the licence and choose **Download and enable** to activate the selected model as soon as the download is verified. Uncheck it to disable it. Your saved choices persist across restarts. The app works without either model.
 
 Each model row links to its licence and pinned source. The downloaded Piiranha, WikiNeural and GLM-OCR conversions do not list separate licences. For these entries the interface identifies the terms of the base model. Read the [model notices](THIRD_PARTY_NOTICES.md#optional-model-downloads) before use. The project licence does not cover downloaded weights.
 

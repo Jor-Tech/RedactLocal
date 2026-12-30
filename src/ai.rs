@@ -834,6 +834,23 @@ mod uninstall_tests {
         app.cfg.allowed = "private exception".into();
         let ctx = egui::Context::default();
         crate::style::setup(&ctx);
+        if stage == "enable" {
+            // Simulate the completion of both verified downloads in this isolated profile.
+            for engine in [Engine::Piiranha, Engine::WikiNeural] {
+                let (tx, rx) = std::sync::mpsc::channel();
+                let mut job = crate::Job::new("download", |_| anyhow::bail!("unused"));
+                job.rx = rx;
+                tx.send(Ok(crate::Done::Installed(engine))).unwrap();
+                app.job = Some(job);
+                app.poll_job(&ctx);
+                assert!(app.cfg.ai);
+                assert_eq!(app.cfg.wiki, engine == Engine::WikiNeural);
+                assert_eq!(
+                    model_choices(),
+                    (app.cfg.ai, app.cfg.wiki, app.cfg.handwriting)
+                );
+            }
+        }
         let mut frame = |events| {
             ctx.run(
                 egui::RawInput {
@@ -868,10 +885,10 @@ mod uninstall_tests {
         for _ in 0..30 {
             frame(vec![]);
         }
-        crate::click_label("Piiranha", &mut frame);
         if stage == "change" {
-            crate::click_label("WikiNeural", &mut frame);
+            crate::click_label("Piiranha", &mut frame);
         }
+        crate::click_label("WikiNeural", &mut frame);
         assert!(app.error.is_empty());
         assert_eq!(
             (app.cfg.ai, app.cfg.wiki),

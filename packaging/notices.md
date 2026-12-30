@@ -3,8 +3,10 @@
 RedactLocal uses AGPL-3.0-only. See [LICENSE](LICENSE) and the [source repository](https://github.com/Jor-Tech/RedactLocal). For an official installer, download the source archive for the matching tag from [Releases](https://github.com/Jor-Tech/RedactLocal/releases).
 Third-party material retains its own terms. This inventory includes dependencies from several platforms, even when a particular build omits them. Platform packages also include native notices in their licenses directory.
 
-## PDF processing and local inference
+## Word and PDF processing and local inference
 
+- [rdocx](https://github.com/tensorbee/rdocx) renders Word documents locally. We use its Apache-2.0 option. The bundled oxml-layout fonts retain their own licences. Caladea uses Apache-2.0. Carlito, Gelasio, Liberation, Noto and Selawik use the SIL Open Font License 1.1. See the individual entries below.
+- The encoding_rs notices include the BSD-3-Clause terms for WHATWG data.
 - [MuPDF](https://mupdf.com/) by Artifex Software and [mupdf-rs](https://github.com/messense/mupdf-rs) use AGPL v3. This product includes software developed by the FreeType Project (https://freetype.org/) and is based in part on the work of the Independent JPEG Group.
 - [Tesseract](https://github.com/tesseract-ocr/tesseract) and its English and Dutch language data use Apache-2.0. Packages include the Debian notices for the OpenTaal Dutch and SCOWL British English word lists and the licences collected for the OCR libraries.
 - [ONNX Runtime](https://github.com/microsoft/onnxruntime) and [llama.cpp](https://github.com/ggml-org/llama.cpp) use MIT. See the accompanying runtime and third-party notices. The optional Linux source-build runtimes come directly from their upstream releases.

@@ -131,6 +131,12 @@ impl App {
     fn model_row(&mut self, ui: &mut Ui, engine: Engine) {
         let installed = ai::installed(engine);
         let (description, size) = engine.description();
+        let restricted = matches!(engine, Engine::Piiranha | Engine::WikiNeural);
+        let download = if restricted {
+            tr("Downloaden en activeren", "Download and enable").to_owned()
+        } else {
+            format!("Download  ·  {size}")
+        };
         let enabled = match engine {
             Engine::Glm => None,
             Engine::Paddle | Engine::Small => Some(&mut self.cfg.handwriting.paddle),
@@ -140,7 +146,12 @@ impl App {
             Engine::WikiNeural => Some(&mut self.cfg.wiki),
         };
         ui.horizontal(|ui| {
-            let width = ui.available_width() - 175.;
+            let width = ui.available_width()
+                - if restricted && installed.is_none() {
+                    210.
+                } else {
+                    175.
+                };
             ui.allocate_ui_with_layout(vec2(width, 26.), Layout::top_down(Align::Min), |ui| {
                 ui.set_width(width);
                 ui.spacing_mut().item_spacing.y = 0.;
@@ -150,7 +161,11 @@ impl App {
                 } else {
                     ui.label(name);
                 }
-                ui.label(muted(description));
+                if restricted && installed.is_none() {
+                    ui.label(muted(format!("{description}  ·  {size}")));
+                } else {
+                    ui.label(muted(description));
+                }
                 engine.license_row(ui);
             });
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -158,7 +173,7 @@ impl App {
                     if button(ui, tr("Deïnstalleren", "Uninstall"), false).clicked() {
                         self.uninstall = Some(model);
                     }
-                } else if button(ui, &format!("Download  ·  {size}"), false).clicked() {
+                } else if button(ui, &download, false).clicked() {
                     let mut job = Job::new(
                         tr("Model downloaden", "Downloading model"),
                         move |progress| {
@@ -277,8 +292,8 @@ impl App {
                     "Built-in rules check typed and recognized text even when both models are off.",
                 )));
                 ui.label(muted(tr(
-                    "Na downloaden vink je elk model zelf aan. Controleer eerst of je gebruik is toegestaan.",
-                    "Check the terms before downloading. Enable each model separately after download.",
+                    "Alleen voor niet-commercieel gebruik. Controleer de voorwaarden vóór je het model downloadt en activeert.",
+                    "Noncommercial use only. Check the terms before downloading and enabling a model.",
                 )).size(13.));
                 self.model_row(ui, Engine::Piiranha);
                 ui.separator();
